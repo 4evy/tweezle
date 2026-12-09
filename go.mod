@@ -2,7 +2,7 @@ module github.com/4evy/tweezle
 
 go 1.27.3
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/Jeffail/gabs/v2 v2.7.0
