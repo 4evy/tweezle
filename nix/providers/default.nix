@@ -20,27 +20,21 @@ let
     ../../addons/vivaldi/nix
     ../../addons/ungoogled/nix
   ];
-  browserModules = map (
-    provider:
-    providerModule provider {
-      options.${provider.name} = provider.settings;
-    }
-  ) productProviders;
   forkProviders = map (path: loadProvider path { }) [
     ../../addons/librewolf/nix
     ../../addons/waterfox/nix
     ../../addons/zen/nix
     ../../addons/floorp/nix
   ];
-  forkModules = map (
+  settingsFor = map (
     provider:
     providerModule provider {
       options.${provider.name} = provider.settings;
     }
-  ) forkProviders;
+  );
   engineProviders = [
-    (loadProvider ../../addons/chromium/nix { inherit browserModules; })
-    (loadProvider ../../addons/firefox/nix { inherit forkModules; })
+    (loadProvider ../../addons/chromium/nix { browserModules = settingsFor productProviders; })
+    (loadProvider ../../addons/firefox/nix { forkModules = settingsFor forkProviders; })
   ];
   providers = engineProviders ++ productProviders ++ forkProviders;
 in
