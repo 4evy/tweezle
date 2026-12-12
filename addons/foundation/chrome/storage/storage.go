@@ -22,7 +22,7 @@ const (
 // Area selects a persistent chrome.storage area. Only the disk-backed local
 // and sync areas are supported; managed storage is policy-owned and session
 // storage exists only in browser memory.
-// Source: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/extensions/browser/api/storage/value_store_util.cc#17
+// Source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/extensions/browser/api/storage/value_store_util.cc#26
 type Area string
 
 const (
@@ -35,7 +35,7 @@ const (
 // one JSON-serialized value. EncodingLZStringURI is an extension-owned
 // convention: Chromium sees a JSON string while the extension decompresses
 // that string into another JSON document.
-// Native JSON source: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/components/value_store/leveldb_value_store.cc#268
+// Native JSON source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/components/value_store/leveldb_value_store.cc#291
 type Encoding string
 
 const (

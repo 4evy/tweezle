@@ -1,7 +1,6 @@
 package extensions
 
 import (
-	"cmp"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -440,7 +439,7 @@ func validateNetworkHeaders(headers map[string]string) error {
 // input by folding ASCII case, but persisted IDs and generated IDs are
 // lowercase; requiring that canonical form prevents case-mismatched filenames
 // and aliases.
-// Source: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/components/crx_file/id_util.cc#35
+// Source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/components/crx_file/id_util.cc#35
 func ValidExtensionID(id string) bool {
 	if len(id) != extensionIDLength {
 		return false
@@ -472,8 +471,8 @@ func isHTTPURL(parsed *url.URL) bool {
 // requires only the first component to use canonical spelling; later
 // components may contain leading zeroes, which Chromium accepts with an
 // install warning. Zero versions are valid too.
-// Parser: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/base/version.cc#21
-// Extension limit: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/extensions/common/extension.cc#696
+// Parser: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/base/version.cc#27
+// Extension limit: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/extensions/common/extension.cc#702
 func ValidExternalVersion(version string) bool {
 	_, valid := externalVersionParts(version)
 	return valid
@@ -490,12 +489,7 @@ func CompareExternalVersions(a, b string) (int, error) {
 	if !valid {
 		return 0, fmt.Errorf("invalid Chromium version %q", b)
 	}
-	for i, value := range left {
-		if order := cmp.Compare(value, right[i]); order != 0 {
-			return order, nil
-		}
-	}
-	return 0, nil
+	return slices.Compare(left[:], right[:]), nil
 }
 
 func externalVersionParts(version string) ([maxExternalVersionParts]uint32, bool) {

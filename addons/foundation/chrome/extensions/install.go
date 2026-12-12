@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -20,13 +21,9 @@ import (
 	fileutil "github.com/4evy/tweezle/internal/file"
 )
 
-// The Chromium-sensitive contracts in this file were audited on 2026-08-23.
-// Chromium main (CRX, external providers, APIs):
-// https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/
-// Chromium base used by the audited Helium revision (151.0.7922.173):
-// https://chromium.googlesource.com/chromium/src/+/a96602f30358e9b5d256a0464e7e4d4bec223004/
-// Helium patch set:
-// https://github.com/imputnet/helium/tree/208a56bab803ceda8202f8c79dd0e9bfcffe600a
+// Chromium 159.0.8154.58 and Helium 0.23.1 share the same Chromium base
+// https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/
+// https://redirect.github.com/imputnet/helium/tree/42bc6558925c5c9a07b01437bbdd6c7e577680b2
 const (
 	crxExtensionDir        = "extensions/crx"
 	zipExtensionArchiveDir = "extensions/zip"
@@ -45,7 +42,7 @@ const (
 	// {external_crx, external_version} for a local CRX, or
 	// {external_update_url} for a browser-managed download. The filename stem
 	// supplies the extension ID; it is intentionally not repeated in the JSON.
-	// Source: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/chrome/browser/extensions/external_provider_impl.cc#300
+	// Source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/chrome/browser/extensions/external_provider_impl.cc#338
 	externalCRXPathKey   = "external_crx"
 	externalVersionKey   = "external_version"
 	externalUpdateURLKey = "external_update_url"
@@ -62,8 +59,8 @@ const (
 	// This installer needs a complete CRX archive, so it requests CRX3 only. The
 	// Chromium updater also advertises "puff", but this installer has no delta
 	// patch pipeline. The artifact preflight accepts only full CRX3 files.
-	// Chromium updater query: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/components/update_client/update_query_params.cc#89
-	// Chromium verifier formats: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/components/crx_file/crx_verifier.h#16
+	// Chromium updater query: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/components/update_client/update_query_params.cc#89
+	// Chromium verifier formats: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/components/crx_file/crx_verifier.h#19
 	chromeStoreCRXFormats    = "crx3"
 	chromeStoreProduct       = "chromiumcrx"
 	chromeStoreInstallSuffix = "&uc"
@@ -383,7 +380,7 @@ func externalExtensionDefinitions(
 // files in these directories. Removal is intentionally compare-before-delete:
 // files not in the ledger, or whose contents no longer match it, belong to the
 // user and survive reconciliation.
-// Loader source: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/chrome/browser/extensions/external_pref_loader.cc#73
+// Loader source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/chrome/browser/extensions/external_pref_loader.cc#90
 func syncExternalExtensionDefinitions(
 	options Options,
 	definitions []externalExtensionDefinition,
@@ -854,8 +851,8 @@ func validateUnpackedManifest(
 	// it is unrelated to the integer "manifest_version" API contract. Do not
 	// reject Manifest V2 here: Chromium owns manifest/API validation, and Helium
 	// deliberately keeps Chromium's MV2 paths enabled.
-	// Upstream gate: https://chromium.googlesource.com/chromium/src/+/a96602f30358e9b5d256a0464e7e4d4bec223004/extensions/browser/manifest_v2_handler.cc#137
-	// Helium source: https://github.com/imputnet/helium/blob/208a56bab803ceda8202f8c79dd0e9bfcffe600a/patches/ungoogled-chromium/extensions-manifestv2.patch
+	// Upstream gate: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/extensions/browser/manifest_v2_handler.cc#111
+	// Helium source: https://redirect.github.com/imputnet/helium/blob/42bc6558925c5c9a07b01437bbdd6c7e577680b2/patches/ungoogled-chromium/extensions-manifestv2.patch
 	var manifest struct {
 		Version string         `json:"version"`
 		Key     jsontext.Value `json:"key"`
@@ -951,35 +948,17 @@ func extensionIDFromManifestKey(input string) (string, error) {
 	return extensionIDFromBytes(decoded), nil
 }
 
-// collapsePEMWhitespace mirrors CollapseWhitespaceASCII(value, true): leading
-// and trailing whitespace is removed, whitespace runs become one space, and a
-// run containing CR or LF is removed completely. This matters because a plain
-// space inside PEM data remains invalid under Chromium's strict base64 decoder.
+var pemWhitespace = regexp.MustCompile(`[[:space:]]+`)
+
+// Chromium's CollapseWhitespaceASCII removes runs containing line breaks
+// and collapses other runs to a space, which is invalid inside base64 data
 func collapsePEMWhitespace(value string) string {
-	result := make([]byte, 0, len(value))
-	inWhitespace := true
-	alreadyTrimmed := true
-	for index := range len(value) {
-		character := value[index]
-		if strings.ContainsRune(" \t\n\v\f\r", rune(character)) {
-			if !inWhitespace {
-				inWhitespace = true
-				result = append(result, ' ')
-			}
-			if !alreadyTrimmed && (character == '\n' || character == '\r') {
-				alreadyTrimmed = true
-				result = result[:len(result)-1]
-			}
-			continue
+	return pemWhitespace.ReplaceAllStringFunc(strings.Trim(value, " \t\n\v\f\r"), func(run string) string {
+		if strings.ContainsAny(run, "\r\n") {
+			return ""
 		}
-		inWhitespace = false
-		alreadyTrimmed = false
-		result = append(result, character)
-	}
-	if inWhitespace && !alreadyTrimmed {
-		result = result[:len(result)-1]
-	}
-	return string(result)
+		return " "
+	})
 }
 
 // VerifyFileSHA256 streams path through SHA-256 and compares it with checksum.
@@ -1010,7 +989,7 @@ func VerifyFileSHA256(path, checksum string) (err error) {
 // POSIX platforms: SHA-256 of the normalized path bytes, first 16 digest bytes,
 // hex nibbles mapped from 0-f to a-p. Callers resolve symlinks first because
 // Chromium canonicalizes an unpacked path before deriving its stable ID.
-// Source: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/components/crx_file/id_util.cc#65
+// Source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/components/crx_file/id_util.cc#66
 func UnpackedExtensionID(extensionPath string) string {
 	return extensionIDFromBytes([]byte(filepath.Clean(extensionPath)))
 }
@@ -1039,8 +1018,8 @@ func extensionIDFromHashPrefix(prefix []byte) string {
 // in-browser extension proxy therefore cannot rewrite it; configure this
 // package's update URL/network path explicitly when that privacy boundary
 // matters.
-// Source: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/extensions/browser/webstore_installer.cc#166
-// Helium proxy patch: https://github.com/imputnet/helium/blob/208a56bab803ceda8202f8c79dd0e9bfcffe600a/patches/helium/core/proxy-extension-downloads.patch
+// Source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/extensions/browser/webstore_installer.cc#194
+// Helium proxy patch: https://redirect.github.com/imputnet/helium/blob/42bc6558925c5c9a07b01437bbdd6c7e577680b2/patches/helium/core/proxy-extension-downloads.patch
 func ChromeStoreCRXDownloadURLForVersion(updateURL, id, chromeVersion string) (string, error) {
 	if !ValidExtensionID(id) {
 		return "", fmt.Errorf("invalid Chrome Store extension ID %q", id)

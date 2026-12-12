@@ -134,7 +134,7 @@ func withStorageMode(profileDir, area, extensionID string, readOnly bool, operat
 	// Chromium uses one LevelDB directory per extension and storage area. Open
 	// the database directly only while the browser is closed: LevelDB permits a
 	// single writer and Chromium keeps these stores locked while running.
-	// Source: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/extensions/browser/api/storage/value_store_util.cc#17
+	// Source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/extensions/browser/api/storage/value_store_util.cc#26
 	path := filepath.Join(profileDir, area, extensionID)
 	if !readOnly {
 		if err := os.MkdirAll(path, fileutil.DefaultDirPerm); err != nil {

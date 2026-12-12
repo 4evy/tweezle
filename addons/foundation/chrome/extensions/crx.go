@@ -28,7 +28,7 @@ const (
 // bytes authenticated by the configured digest or an ID-bound developer proof.
 // Chromium still verifies all proofs, including any publisher proof it requires
 // for a particular install source, and enforces extension install policy.
-// Format: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/components/crx_file/crx_verifier.cc#155
+// Format: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/components/crx_file/crx_verifier.cc#118
 func inspectCRX(path, id string, requireProof bool) (_ string, err error) {
 	file, size, err := openBoundedFile(path, maxArtifactBytes)
 	if err != nil {

@@ -18,7 +18,7 @@ import (
 // events. Sync-area writes update the local cache only; when cloud sync already
 // has state, Chromium's startup merge treats that state as authoritative and
 // may overwrite these bytes.
-// Source: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/chrome/browser/extensions/api/storage/syncable_settings_storage.cc#148
+// Source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/chrome/browser/extensions/api/storage/syncable_settings_storage.cc#189
 func Apply(ctx context.Context, options ApplyOptions) error {
 	if options.ProfileDir == "" {
 		return errors.New("profile directory is required")
@@ -318,7 +318,7 @@ func writeExtensionStorageState(
 	// Chromium's LeveldbValueStore also maps each storage key directly to JSON
 	// bytes. One batch keeps this target's deletes and puts atomic, but bypasses
 	// StorageFrontend observers and SyncableSettingsStorage by design.
-	// Source: https://chromium.googlesource.com/chromium/src/+/879b13b2715914eb6263fbbfa1eae7e1d49f9c1c/components/value_store/leveldb_value_store.cc#268
+	// Source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/components/value_store/leveldb_value_store.cc#291
 	batch := new(leveldb.Batch)
 	for _, key := range slices.Sorted(maps.Keys(original)) {
 		if _, exists := state[key]; !exists {
