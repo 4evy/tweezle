@@ -54,51 +54,19 @@ const (
 	OperationClear  OperationKind = "clear"
 )
 
-type extensionStorageOperationSpec struct {
-	allowedInput bool
-	scope        extensionStorageOperationScope
-	value        extensionStorageValueRequirement
+type operationSpec struct {
+	requiresKey   bool
+	requiresValue bool
+	allowedInput  bool
 }
 
-var extensionStorageOperationSpecs = map[OperationKind]extensionStorageOperationSpec{
-	OperationSet: {
-		allowedInput: true,
-		scope:        extensionStorageOperationScopeKey,
-		value:        extensionStorageValueRequired,
-	},
-	OperationMerge: {
-		allowedInput: true,
-		scope:        extensionStorageOperationScopeKey,
-		value:        extensionStorageValueRequired,
-	},
-	OperationAppend: {
-		allowedInput: true,
-		scope:        extensionStorageOperationScopeKey,
-		value:        extensionStorageValueRequired,
-	},
-	OperationRemove: {
-		scope: extensionStorageOperationScopeKey,
-		value: extensionStorageValueForbidden,
-	},
-	OperationClear: {
-		scope: extensionStorageOperationScopeArea,
-		value: extensionStorageValueForbidden,
-	},
+var operationSpecs = map[OperationKind]operationSpec{
+	OperationSet:    {requiresKey: true, requiresValue: true, allowedInput: true},
+	OperationMerge:  {requiresKey: true, requiresValue: true, allowedInput: true},
+	OperationAppend: {requiresKey: true, requiresValue: true, allowedInput: true},
+	OperationRemove: {requiresKey: true},
+	OperationClear:  {},
 }
-
-type extensionStorageOperationScope uint8
-
-const (
-	extensionStorageOperationScopeKey extensionStorageOperationScope = iota
-	extensionStorageOperationScopeArea
-)
-
-type extensionStorageValueRequirement uint8
-
-const (
-	extensionStorageValueRequired extensionStorageValueRequirement = iota
-	extensionStorageValueForbidden
-)
 
 // SettingsSource is an in-memory settings document with a diagnostic name.
 type SettingsSource struct {

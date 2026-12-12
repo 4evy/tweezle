@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -128,30 +129,10 @@ func (settings Settings) validate() error {
 
 func (settings Settings) entryGroups() []extensionStorageEntryGroup {
 	return []extensionStorageEntryGroup{
-		{
-			name:      "local",
-			area:      AreaLocal,
-			operation: OperationSet,
-			entries:   settings.Local,
-		},
-		{
-			name:      "sync",
-			area:      AreaSync,
-			operation: OperationSet,
-			entries:   settings.Sync,
-		},
-		{
-			name:      "local_append",
-			area:      AreaLocal,
-			operation: OperationAppend,
-			entries:   settings.LocalAppend,
-		},
-		{
-			name:      "sync_append",
-			area:      AreaSync,
-			operation: OperationAppend,
-			entries:   settings.SyncAppend,
-		},
+		{"local", AreaLocal, OperationSet, settings.Local},
+		{"sync", AreaSync, OperationSet, settings.Sync},
+		{"local_append", AreaLocal, OperationAppend, settings.LocalAppend},
+		{"sync_append", AreaSync, OperationAppend, settings.SyncAppend},
 	}
 }
 
@@ -196,53 +177,28 @@ func (operation Operation) validate(index int) error {
 		operation.Encoding,
 	)}
 	kind := operation.Operation.normalized()
-	spec, valid := kind.spec()
-	if !valid {
-		errs = append(errs, fmt.Errorf(
-			"%s.operation must be %s",
-			prefix,
-			extensionStorageOperationChoices,
-		))
-		return errors.Join(errs...)
-	}
-	errs = append(errs, operation.validateShape(prefix, kind, spec))
-	return errors.Join(errs...)
-}
-
-func (operation Operation) validateShape(
-	prefix string,
-	kind OperationKind,
-	spec extensionStorageOperationSpec,
-) error {
-	if spec.scope == extensionStorageOperationScopeArea {
+	spec, valid := operationSpecs[kind]
+	switch {
+	case !valid:
+		errs = append(errs, fmt.Errorf("%s.operation must be %s", prefix, extensionStorageOperationChoices))
+	case !spec.requiresKey:
 		if operation.Key != "" || operation.Path != "" || len(operation.Value) != 0 {
-			return fmt.Errorf(
-				"%s %s must not specify key, path, or value",
-				prefix,
-				kind,
-			)
+			errs = append(errs, fmt.Errorf("%s %s must not specify key, path, or value", prefix, kind))
 		}
-		return nil
+	default:
+		if operation.Key == "" {
+			errs = append(errs, fmt.Errorf("%s.key is required", prefix))
+		}
+		if spec.requiresValue {
+			errs = append(errs, operation.validateValue(prefix, kind))
+		} else if len(operation.Value) != 0 {
+			errs = append(errs, fmt.Errorf("%s %s must not specify value", prefix, kind))
+		}
 	}
-	var errs []error
-	if operation.Key == "" {
-		errs = append(errs, fmt.Errorf("%s.key is required", prefix))
-	}
-	errs = append(errs, operation.validateValue(prefix, kind, spec.value))
 	return errors.Join(errs...)
 }
 
-func (operation Operation) validateValue(
-	prefix string,
-	kind OperationKind,
-	requirement extensionStorageValueRequirement,
-) error {
-	if requirement == extensionStorageValueForbidden {
-		if len(operation.Value) != 0 {
-			return fmt.Errorf("%s %s must not specify value", prefix, kind)
-		}
-		return nil
-	}
+func (operation Operation) validateValue(prefix string, kind OperationKind) error {
 	if len(operation.Value) == 0 {
 		return fmt.Errorf("%s.value is required", prefix)
 	}
@@ -326,50 +282,21 @@ func validateMutationValue(
 }
 
 func (area Area) valid() bool {
-	switch area {
-	case AreaLocal, AreaSync:
-		return true
-	default:
-		return false
-	}
+	return area == AreaLocal || area == AreaSync
 }
 
 func (encoding Encoding) normalized() Encoding {
-	if encoding == "" {
-		return EncodingJSON
-	}
-	return encoding
+	return cmp.Or(encoding, EncodingJSON)
 }
 
 func (encoding Encoding) valid() bool {
-	switch encoding {
-	case EncodingJSON, EncodingLZStringURI:
-		return true
-	default:
-		return false
-	}
+	return encoding == EncodingJSON || encoding == EncodingLZStringURI
 }
 
 func (operation OperationKind) normalized() OperationKind {
-	if operation == "" {
-		return OperationSet
-	}
-	return operation
+	return cmp.Or(operation, OperationSet)
 }
 
 func (operation OperationKind) validForInput() bool {
-	spec, valid := operation.spec()
-	return valid && spec.allowedInput
-}
-
-func (operation OperationKind) spec() (extensionStorageOperationSpec, bool) {
-	spec, valid := extensionStorageOperationSpecs[operation]
-	return spec, valid
-}
-
-func resolveExtensionID(aliases map[string]string, id string) string {
-	if alias := aliases[id]; alias != "" {
-		return alias
-	}
-	return id
+	return operationSpecs[operation].allowedInput
 }

@@ -2,6 +2,7 @@ package storage
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -173,7 +174,6 @@ func (builder *extensionStoragePlanBuilder) addEntryGroups(source parsedSettings
 					Source:    source.Name,
 					Key:       key,
 					Operation: group.operation,
-					Encoding:  EncodingJSON,
 					Value:     entry.Values[key],
 				})
 			}
@@ -191,8 +191,8 @@ func (builder *extensionStoragePlanBuilder) addOperations(source parsedSettingsS
 			Source:    source.Name,
 			Key:       operation.Key,
 			Path:      operation.Path,
-			Operation: operation.Operation.normalized(),
-			Encoding:  operation.Encoding.normalized(),
+			Operation: operation.Operation,
+			Encoding:  operation.Encoding,
 			Value:     value,
 		})
 	}
@@ -218,7 +218,7 @@ func (builder *extensionStoragePlanBuilder) addInputs(
 			Key:       setting.Key,
 			Path:      setting.Path,
 			Operation: kind,
-			Encoding:  setting.Encoding.normalized(),
+			Encoding:  setting.Encoding,
 			Value:     value,
 		})
 	}
@@ -230,10 +230,9 @@ func (builder *extensionStoragePlanBuilder) add(
 	id string,
 	mutation storageMutation,
 ) {
-	target := extensionStorageTarget{
-		Area: area,
-		ID:   resolveExtensionID(builder.aliases, id),
-	}
+	mutation.Operation = mutation.Operation.normalized()
+	mutation.Encoding = mutation.Encoding.normalized()
+	target := extensionStorageTarget{Area: area, ID: cmp.Or(builder.aliases[id], id)}
 	index, exists := builder.indices[target]
 	if !exists {
 		index = len(builder.plans)
@@ -386,11 +385,7 @@ func decodeMutationDocument(
 ) (any, error) {
 	raw, exists := state[mutation.Key]
 	if exists {
-		decoded, err := decodeStorageValue(raw, mutation.Encoding)
-		if err != nil {
-			return nil, err
-		}
-		return decoded, nil
+		return decodeStorageValue(raw, mutation.Encoding)
 	}
 	if mutation.Path != "" {
 		return map[string]any{}, nil
