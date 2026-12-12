@@ -167,9 +167,6 @@ func (browser Browser) configureApp(
 	}
 	configuredFlags = slices.Concat(configuredFlags, options.extraLauncherFlags, arguments)
 	browser.addLaunchContributions(configuredFlags)
-	if err := browser.applyInstallSettings(ctx, options, launcher); err != nil {
-		return err
-	}
 	command := options.launcherCommand
 	if len(command) == 0 {
 		command = []string{launcher}
@@ -310,12 +307,9 @@ func (browser Browser) installMacOS(
 	if err := browser.prepareInstall(options, appDir); err != nil {
 		return err
 	}
-	return browser.configureApp(
-		ctx,
-		options,
-		filepath.Join(
-			appDir,
-			filepath.FromSlash(browser.Config.MacOS.LauncherPath),
-		),
-	)
+	launcher := filepath.Join(appDir, filepath.FromSlash(browser.Config.MacOS.LauncherPath))
+	if err := browser.configureApp(ctx, options, launcher); err != nil {
+		return err
+	}
+	return browser.applyInstallSettings(ctx, options, launcher)
 }

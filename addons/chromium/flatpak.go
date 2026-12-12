@@ -102,5 +102,8 @@ func (browser Browser) installFlatpak(ctx context.Context, options *InstallOptio
 			return err
 		}
 	}
-	return app.InstallDesktop(filepath.Join(options.BinDir, browser.Config.ExecutableName), browser.Config.ExecutableName)
+	if err := app.InstallDesktop(filepath.Join(options.BinDir, browser.Config.ExecutableName), browser.Config.ExecutableName); err != nil {
+		return err
+	}
+	return browser.applyInstallSettings(ctx, options, app.Executable)
 }

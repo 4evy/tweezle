@@ -30,6 +30,8 @@ in
           export XDG_STATE_HOME=${lib.strings.escapeShellArg config.xdg.stateHome}
           export PATH="${config.home.path}/bin:/run/current-system/sw/bin:/usr/bin:/bin:$PATH"
           cd "$HOME"
+          # A locked profile must not block other launcher upgrades
+          status=0
           ${lib.strings.concatMapAttrsStringSep "\n" (
             name: _:
             "run "
@@ -40,7 +42,9 @@ in
               "--platform"
               (if pkgs.stdenv.hostPlatform.isDarwin then "macos" else "linux")
             ]
+            + " || status=$?"
           ) cfg.configFiles}
+          exit "$status"
         )
       ''
     );

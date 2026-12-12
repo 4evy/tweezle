@@ -99,11 +99,8 @@ func (module Module) install(ctx context.Context, options tweezle.InstallOptions
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if options.ApplySettings && profileDir != "" {
-		if err := module.applyProfileWithCommand(ctx, profileDir, preferences, command); err != nil {
-			return err
-		}
-	} else if options.ApplySettings && (len(preferences) > 0 || len(config.Providers) > 0 || len(config.Sites) > 0) {
+	applyProfile := options.ApplySettings && profileDir != ""
+	if options.ApplySettings && !applyProfile && (len(preferences) > 0 || len(config.Providers) > 0 || len(config.Sites) > 0) {
 		return errors.New("firefox preferences and site data require a configured profile_dir or --profile-dir")
 	}
 	if policyPath != "" {
@@ -124,7 +121,12 @@ func (module Module) install(ctx context.Context, options tweezle.InstallOptions
 		return err
 	}
 	if isFlatpak {
-		return application.InstallDesktop(targetPath, config.ExecutableName)
+		if err := application.InstallDesktop(targetPath, config.ExecutableName); err != nil {
+			return err
+		}
+	}
+	if applyProfile {
+		return module.applyProfileWithCommand(ctx, profileDir, preferences, command)
 	}
 	return nil
 }

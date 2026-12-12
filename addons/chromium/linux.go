@@ -43,17 +43,17 @@ func (browser Browser) installLinux(ctx context.Context, options *InstallOptions
 		return err
 	}
 	browser.addLinuxLauncherFlags(options)
-	if err := browser.configureApp(
-		ctx,
-		options,
-		filepath.Join(appDir, browser.Config.Linux.LauncherName),
-	); err != nil {
+	launcher := filepath.Join(appDir, browser.Config.Linux.LauncherName)
+	if err := browser.configureApp(ctx, options, launcher); err != nil {
 		return err
 	}
 	if err := browser.installLinuxDesktopEntries(ctx, options, appDir, dataHome); err != nil {
 		return err
 	}
-	return browser.installLinuxIcon(appDir, dataHome)
+	if err := browser.installLinuxIcon(appDir, dataHome); err != nil {
+		return err
+	}
+	return browser.applyInstallSettings(ctx, options, launcher)
 }
 
 func RemoveLinuxQtShim(appDir string) error {
