@@ -65,6 +65,7 @@ type applyOptions struct {
 
 type profileOptions struct {
 	fileInputs
+	InstallDir string
 	Platform   string
 	ProfileDir string
 }
@@ -345,7 +346,10 @@ func newProfileApplyCommand(
 	app *cliApplication,
 	includeProfile bool,
 ) *cobra.Command {
-	options := profileOptions{Platform: cmp.Or(os.Getenv(envPlatform), "auto")}
+	options := profileOptions{
+		Platform:   cmp.Or(os.Getenv(envPlatform), "auto"),
+		InstallDir: os.Getenv(envInstallDir),
+	}
 	short := "Apply only extension storage settings to a profile"
 	long := `Apply direct extension storage settings and configured runtime scripts.
 Close the browser first so it cannot lock or overwrite extension storage.`
@@ -370,6 +374,13 @@ Close the browser first so it cannot race these updates.`
 	}
 	addFileInputFlags(command, &options.fileInputs)
 	addPlatformFlag(command, &options.Platform)
+	command.Flags().StringVar(
+		&options.InstallDir,
+		"install-dir",
+		options.InstallDir,
+		"Look up unpacked extensions in this installation (env: "+envInstallDir+")",
+	)
+	mustConfigureFlag(command.MarkFlagDirname("install-dir"))
 	command.Flags().StringVar(
 		&options.ProfileDir,
 		"profile-dir",
@@ -540,9 +551,10 @@ func (options *profileOptions) run(
 		)
 	}
 	applyOptions := tweezle.ApplyOptions{
-		ProfileDir: profileDir,
-		Settings:   slices.Clone(options.ExtensionSettings),
-		Input:      input,
+		ExtensionRoot: options.InstallDir,
+		ProfileDir:    profileDir,
+		Settings:      slices.Clone(options.ExtensionSettings),
+		Input:         input,
 	}
 	var operation any = tweezle.StorageOptions{ApplyOptions: applyOptions}
 	if includeProfile {

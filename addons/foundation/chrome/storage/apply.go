@@ -33,10 +33,17 @@ type Runtime struct {
 	Run func(profile string) error
 }
 
-// ValidateApply checks settings and their input bindings without opening a profile
-func ValidateApply(ctx context.Context, options ApplyOptions) error {
-	_, err := preparePlans(ctx, options)
-	return err
+// Targets validates settings and input bindings without opening a profile
+func Targets(ctx context.Context, options ApplyOptions) (map[string]bool, error) {
+	plans, err := preparePlans(ctx, options)
+	if err != nil {
+		return nil, err
+	}
+	targets := make(map[string]bool, len(plans))
+	for _, plan := range plans {
+		targets[plan.ID] = true
+	}
+	return targets, nil
 }
 
 func preparePlans(ctx context.Context, options ApplyOptions) ([]extensionStoragePlan, error) {

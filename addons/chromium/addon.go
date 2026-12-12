@@ -90,9 +90,10 @@ func (module Module) Run(ctx context.Context, operation any) (bool, error) {
 			return true, err
 		}
 		return module.Run(ctx, ProfileOptions{
-			ProfileDir: options.ProfileDir,
-			Settings:   options.Settings,
-			Input:      input,
+			ExtensionRoot: options.ExtensionRoot,
+			ProfileDir:    options.ProfileDir,
+			Settings:      options.Settings,
+			Input:         input,
 		})
 	case tweezle.StorageOptions:
 		input, err := decodeOperationInput(options.Input)
@@ -100,9 +101,10 @@ func (module Module) Run(ctx context.Context, operation any) (bool, error) {
 			return true, err
 		}
 		return module.Run(ctx, StorageOptions{
-			ProfileDir: options.ProfileDir,
-			Settings:   options.Settings,
-			Input:      input,
+			ExtensionRoot: options.ExtensionRoot,
+			ProfileDir:    options.ProfileDir,
+			Settings:      options.Settings,
+			Input:         input,
 		})
 	case InstallOptions:
 		config := module.Config.withProfileDir(options.ProfileDir)

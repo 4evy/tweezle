@@ -116,10 +116,24 @@ func (browser Browser) extensionRoot(options ApplyOptions) string {
 
 // Profile-only operations have no install result. Resolve the same manifest
 // or path identity used when the launcher was generated
-func (browser Browser) resolveInstalledAliases(options ApplyOptions) error {
+func (browser Browser) resolveInstalledAliases(ctx context.Context, options ApplyOptions) error {
+	var targets map[string]bool
 	root := browser.extensionRoot(options)
 	for _, id := range browser.Extensions.LoadedIDs(browser.extensionInstallExclusions()) {
 		if options.ExtensionIDAliases[id] != "" {
+			continue
+		}
+		if targets == nil {
+			var err error
+			targets, err = extensionstorage.Targets(ctx, options.storageOptions())
+			if err != nil {
+				return err
+			}
+			for _, config := range browser.ExtensionRuntime {
+				targets[config.ID] = true
+			}
+		}
+		if !targets[id] {
 			continue
 		}
 		directory := filepath.Join(root, "extensions", "unpacked", id)

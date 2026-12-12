@@ -254,7 +254,7 @@ func (browser Browser) ApplyExtensionSettings(
 		options.Settings,
 	)
 	if len(options.Settings)+len(options.SettingsSource)+len(browser.ExtensionRuntime) > 0 {
-		if err := browser.resolveInstalledAliases(options); err != nil {
+		if err := browser.resolveInstalledAliases(ctx, options); err != nil {
 			return err
 		}
 	}

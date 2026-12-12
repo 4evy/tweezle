@@ -101,7 +101,7 @@ func (browser Browser) Install(
 			SettingsSource: options.SettingsSource,
 			Input:          options.Input,
 		}
-		if err := extensionstorage.ValidateApply(ctx, settings.storageOptions()); err != nil {
+		if _, err := extensionstorage.Targets(ctx, settings.storageOptions()); err != nil {
 			return err
 		}
 		options.preparedSites, err = foundation.PrepareSites(browser.Config.Sites)

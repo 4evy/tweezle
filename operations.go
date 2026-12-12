@@ -59,9 +59,10 @@ func (config Config) Target(mode Mode) (Target, error) {
 // ApplyOptions carries profile paths and an opaque engine-owned input document
 // The engine decodes Input before mutating profile or installation files
 type ApplyOptions struct {
-	ProfileDir string
-	Settings   []string
-	Input      []byte
+	ExtensionRoot string
+	ProfileDir    string
+	Settings      []string
+	Input         []byte
 }
 
 type InstallOptions struct {
