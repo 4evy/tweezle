@@ -2,7 +2,6 @@
 package policies
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"reflect"
@@ -33,7 +32,7 @@ type Rule struct {
 
 // MustLoad validates the embedded mapping before a provider uses it
 func MustLoad(data []byte) Catalog {
-	catalog, err := jsonutil.Strict.Decode[Catalog](bytes.NewReader(data))
+	catalog, err := jsonutil.Strict.Unmarshal[Catalog](data)
 	if err != nil {
 		panic(err)
 	}

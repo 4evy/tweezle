@@ -2,7 +2,6 @@
 package zen
 
 import (
-	"bytes"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -174,10 +173,10 @@ func (config Config) Prepare(profile firefox.Profile) (firefox.Contribution, err
 }
 
 func loadSchemas() (*settings.CompiledSchema, *settings.CompiledSchema) {
-	schemas, err := jsonutil.Strict.Decode[struct {
+	schemas, err := jsonutil.Strict.Unmarshal[struct {
 		Shortcut  settings.Schema `json:"shortcut"`
 		Workspace settings.Schema `json:"workspace"`
-	}](bytes.NewReader(embeddedSchemas))
+	}](embeddedSchemas)
 	if err != nil {
 		panic(fmt.Errorf("decode Zen schemas: %w", err))
 	}

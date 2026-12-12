@@ -1,8 +1,6 @@
 package firefox
 
 import (
-	"bytes"
-	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
 	"io"
@@ -52,11 +50,18 @@ func (config Config) policies() (map[string]any, error) {
 // EncodePolicies writes the policies envelope expected by Firefox's JSON
 // policy provider, rather than Chromium's flat policy object
 func EncodePolicies(writer io.Writer, policies map[string]any) error {
-	var output bytes.Buffer
-	if err := json.MarshalEncode(jsontext.NewEncoder(&output, jsontext.WithIndent("  ")),
-		map[string]any{"policies": policies}, json.Deterministic(true)); err != nil {
-		return fmt.Errorf("encode Firefox policies: %w", err)
+	data, err := policyDocument(policies)
+	if err != nil {
+		return err
 	}
-	_, err := writer.Write(output.Bytes())
+	_, err = writer.Write(data)
 	return err
+}
+
+func policyDocument(policies map[string]any) ([]byte, error) {
+	data, err := jsonutil.MarshalDocument(map[string]any{"policies": policies})
+	if err != nil {
+		return nil, fmt.Errorf("encode Firefox policies: %w", err)
+	}
+	return data, nil
 }

@@ -237,11 +237,11 @@ func equalPolicy(left, right any) (bool, error) {
 	if bytes.Equal(a, b) {
 		return true, nil
 	}
-	l, err := jsonutil.Default.Decode[any](bytes.NewReader(a))
+	l, err := jsonutil.Default.Unmarshal[any](a)
 	if err != nil {
 		return false, err
 	}
-	r, err := jsonutil.Default.Decode[any](bytes.NewReader(b))
+	r, err := jsonutil.Default.Unmarshal[any](b)
 	if err != nil {
 		return false, err
 	}

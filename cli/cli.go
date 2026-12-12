@@ -606,7 +606,7 @@ func renderPolicy(
 	if strings.TrimSpace(outputPath) == "" {
 		return errors.New("managed policy output path is required")
 	}
-	if _, err := fileutil.WriteTextIfChanged(outputPath, output.String()); err != nil {
+	if _, err := fileutil.WriteIfChanged(outputPath, output.Bytes(), fileutil.DefaultFilePerm); err != nil {
 		return fmt.Errorf("write managed policy %s: %w", outputPath, err)
 	}
 	return statusf(app, command, "Wrote policy: %s\n", outputPath)

@@ -3,7 +3,6 @@
 package chromium
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/4evy/tweezle"
 	"github.com/4evy/tweezle/addons/foundation/sites"
+	jsonutil "github.com/4evy/tweezle/internal/json"
 )
 
 // Addon registers the existing Chromium TOML layout without selecting products.
@@ -170,7 +170,7 @@ func decodeOperationInput(data []byte) (ApplyInput, error) {
 	if data == nil {
 		return ApplyInput{}, nil
 	}
-	return DecodeApplyInput(bytes.NewReader(data))
+	return jsonutil.Strict.Unmarshal[ApplyInput](data)
 }
 
 func (module Module) Target(mode tweezle.Mode) (tweezle.Target, error) {

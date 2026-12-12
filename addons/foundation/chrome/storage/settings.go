@@ -1,7 +1,6 @@
 package storage
 
 import (
-	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -41,7 +40,7 @@ func parseSettingsSources(sources []SettingsSource) ([]parsedSettingsSource, err
 	var errs []error
 	for _, source := range sources {
 		settings := &Settings{SchemaVersion: extensionSettingsSchemaVersion}
-		err := jsonutil.Strict.DecodeInto(bytes.NewReader(source.Data), &settings)
+		err := jsonutil.Strict.UnmarshalInto(source.Data, &settings)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("parse extension settings file %s: %w", source.Name, err))
 			continue

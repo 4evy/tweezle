@@ -1,7 +1,6 @@
 package zen
 
 import (
-	"bytes"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -21,7 +20,7 @@ func readObject(path string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	object, err := jsonutil.Default.Decode[map[string]any](bytes.NewReader(data))
+	object, err := jsonutil.Default.Unmarshal[map[string]any](data)
 	if err != nil {
 		return nil, fmt.Errorf("decode %s: %w", path, err)
 	}
@@ -136,7 +135,7 @@ func (config Config) workspaces(profile firefox.Profile) (firefox.ProfileFile, e
 	if err != nil {
 		return firefox.ProfileFile{}, err
 	}
-	object, err := jsonutil.Default.Decode[map[string]any](bytes.NewReader(data))
+	object, err := jsonutil.Default.Unmarshal[map[string]any](data)
 	if err != nil {
 		return firefox.ProfileFile{}, err
 	}

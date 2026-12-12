@@ -1,7 +1,6 @@
 package firefox
 
 import (
-	"bytes"
 	_ "embed"
 	"fmt"
 	"slices"
@@ -28,7 +27,7 @@ var embeddedVariants []byte
 var variants, variantNames = loadVariants()
 
 func loadVariants() (map[string]variant, []string) {
-	catalog, err := jsonutil.Strict.Decode[[]variant](bytes.NewReader(embeddedVariants))
+	catalog, err := jsonutil.Strict.Unmarshal[[]variant](embeddedVariants)
 	if err != nil {
 		panic(fmt.Errorf("decode Firefox variants: %w", err))
 	}

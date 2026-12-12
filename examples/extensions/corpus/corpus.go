@@ -64,7 +64,7 @@ func readJSON(file string, value any) error {
 	if err != nil {
 		return err
 	}
-	if err := repojson.Default.DecodeInto(bytes.NewReader(data), value); err != nil {
+	if err := repojson.Default.UnmarshalInto(data, value); err != nil {
 		return fmt.Errorf("%s: %w", file, err)
 	}
 	return nil
@@ -314,7 +314,7 @@ func (r *researcher) collect() error {
 	}
 	var seedData record
 	if data, err := os.ReadFile(filepath.Join(r.cache, seedFile)); err == nil {
-		if err := repojson.Default.DecodeInto(bytes.NewReader(data), &seed); err != nil {
+		if err := repojson.Default.UnmarshalInto(data, &seed); err != nil {
 			return fmt.Errorf("%s: %w", seedFile, err)
 		}
 		if len(seed.Extensions) == 0 {
@@ -436,8 +436,7 @@ func (r *researcher) packageEvidence(id, address, digest string, data []byte) (r
 	if err != nil {
 		return nil, err
 	}
-	var manifest record
-	err = repojson.Default.DecodeInto(io.LimitReader(manifestFile, 30*1024*1024), &manifest)
+	manifest, err := repojson.Default.Decode[record](io.LimitReader(manifestFile, 30*1024*1024))
 	closeErr := manifestFile.Close()
 	if err != nil {
 		return nil, err

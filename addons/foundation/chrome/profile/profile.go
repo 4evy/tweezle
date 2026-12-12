@@ -138,9 +138,5 @@ func readFile(path string) (map[string]any, error) {
 	if len(bytes.TrimSpace(data)) == 0 {
 		return map[string]any{}, nil
 	}
-	preferences, err := jsonutil.Default.Decode[map[string]any](bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	return preferences, nil
+	return jsonutil.Default.Unmarshal[map[string]any](data)
 }

@@ -1,7 +1,6 @@
 package metadata
 
 import (
-	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -83,7 +82,7 @@ type PolicyRule struct {
 
 // MustLoad decodes and validates one provider's embedded metadata
 func MustLoad(data []byte, product string) Product {
-	metadata, err := jsonutil.Strict.Decode[Product](bytes.NewReader(data))
+	metadata, err := jsonutil.Strict.Unmarshal[Product](data)
 	if err != nil {
 		panic(fmt.Errorf("decode %s metadata: %w", product, err))
 	}

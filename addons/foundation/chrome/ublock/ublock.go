@@ -3,7 +3,6 @@ package ublock
 
 import (
 	"archive/zip"
-	"bytes"
 	_ "embed"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -169,9 +168,8 @@ func (config OriginConfig) Settings() (OriginSettings, error) {
 				return settings, fmt.Errorf("%s contains an empty key", name)
 			}
 			if name == "user_settings" && key == "importedLists" {
-				data, err := json.Marshal(value)
-				var lists []string
-				if err != nil || json.Unmarshal(data, &lists) != nil || lists == nil {
+				lists, err := jsonutil.Normalize[[]string](value)
+				if err != nil || lists == nil {
 					return settings, errors.New("user_settings.importedLists must be an array of strings")
 				}
 				continue
@@ -262,7 +260,7 @@ func loadSettings[T any](file string) (T, error) {
 	if err != nil {
 		return settings, fmt.Errorf("read settings_file: %w", err)
 	}
-	settings, err = jsonutil.Strict.Decode[T](bytes.NewReader(data))
+	settings, err = jsonutil.Strict.Unmarshal[T](data)
 	return settings, wrap("settings_file", err)
 }
 

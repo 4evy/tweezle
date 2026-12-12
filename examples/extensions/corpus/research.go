@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	_ "embed"
 	"fmt"
 
@@ -35,7 +34,7 @@ type selection struct {
 }
 
 func loadResearch() researchCatalog {
-	catalog, err := repojson.Strict.Decode[researchCatalog](bytes.NewReader(researchJSON))
+	catalog, err := repojson.Strict.Unmarshal[researchCatalog](researchJSON)
 	if err != nil {
 		panic(fmt.Errorf("decode extension research catalog: %w", err))
 	}

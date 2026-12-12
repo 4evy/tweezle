@@ -1,7 +1,6 @@
 package chromium
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -10,7 +9,6 @@ import (
 	"slices"
 
 	foundation "github.com/4evy/tweezle/addons/foundation/chrome"
-	fileutil "github.com/4evy/tweezle/internal/file"
 )
 
 func (browser Browser) maintenanceCommand(ctx context.Context, executable string, readOnly, writable []string, stateDir string) ([]string, error) {
@@ -94,11 +92,7 @@ func (browser Browser) installFlatpak(ctx context.Context, options *InstallOptio
 		return err
 	}
 	if policyPath != "" {
-		var output bytes.Buffer
-		if err := EncodeManagedPolicy(&output, browser.ManagedPolicies); err != nil {
-			return err
-		}
-		if _, err := fileutil.WriteTextIfChanged(policyPath, output.String()); err != nil {
+		if err := WriteManagedPolicyFile(policyPath, browser.ManagedPolicies); err != nil {
 			return err
 		}
 	}

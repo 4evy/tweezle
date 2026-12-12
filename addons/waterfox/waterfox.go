@@ -3,7 +3,6 @@
 package waterfox
 
 import (
-	"bytes"
 	_ "embed"
 	"fmt"
 	"maps"
@@ -31,7 +30,7 @@ func Addon() firefox.ProviderAddon { return firefox.NewProviderAddon[Config]("wa
 func (Config) Variant() string     { return "waterfox" }
 func Metadata() settings.Catalog   { return settings.Load(embeddedMetadata) }
 func loadAppearance() map[string]map[string]map[string]bool {
-	result, err := jsonutil.Strict.Decode[map[string]map[string]map[string]bool](bytes.NewReader(embeddedAppearance))
+	result, err := jsonutil.Strict.Unmarshal[map[string]map[string]map[string]bool](embeddedAppearance)
 	if err != nil {
 		panic(fmt.Errorf("decode Waterfox appearance: %w", err))
 	}

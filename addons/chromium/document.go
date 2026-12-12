@@ -1,9 +1,6 @@
 package chromium
 
 import (
-	"bytes"
-	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +8,7 @@ import (
 
 	"github.com/4evy/tweezle"
 	fileutil "github.com/4evy/tweezle/internal/file"
+	jsonutil "github.com/4evy/tweezle/internal/json"
 )
 
 // MergePolicyDocuments combines process-wide policy intent and rejects
@@ -21,16 +19,11 @@ func MergePolicyDocuments(documents ...map[string]any) (map[string]any, error) {
 
 // EncodeManagedPolicy writes a deterministic Chromium policy document
 func EncodeManagedPolicy(writer io.Writer, policies map[string]any) error {
-	var data bytes.Buffer
-	err := json.MarshalEncode(
-		jsontext.NewEncoder(&data, jsontext.WithIndent("  ")),
-		policies,
-		json.Deterministic(true),
-	)
+	data, err := jsonutil.MarshalDocument(policies)
 	if err != nil {
 		return fmt.Errorf("encode managed policy: %w", err)
 	}
-	if _, err := writer.Write(data.Bytes()); err != nil {
+	if _, err := writer.Write(data); err != nil {
 		return fmt.Errorf("write managed policy: %w", err)
 	}
 	return nil

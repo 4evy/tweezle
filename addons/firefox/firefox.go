@@ -3,7 +3,6 @@
 package firefox
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -98,7 +97,7 @@ func (module Module) preferences(options tweezle.ApplyOptions) (map[string]any, 
 		preferences = map[string]any{}
 	}
 	if options.Input != nil {
-		input, err := jsonutil.Strict.Decode[ApplyInput](bytes.NewReader(options.Input))
+		input, err := jsonutil.Strict.Unmarshal[ApplyInput](options.Input)
 		if err != nil {
 			return nil, fmt.Errorf("decode Firefox input: %w", err)
 		}

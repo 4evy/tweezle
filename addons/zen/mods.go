@@ -96,8 +96,8 @@ func (config Config) mods(profile firefox.Profile) ([]firefox.ProfileFile, map[s
 			if err != nil {
 				return nil, nil, err
 			}
-			var updated map[string]any
-			if err := jsonutil.Default.DecodeInto(bytes.NewReader(data), &updated); err != nil {
+			updated, err := jsonutil.Default.Unmarshal[map[string]any](data)
+			if err != nil {
 				return nil, nil, err
 			}
 			if updated["id"] != id {

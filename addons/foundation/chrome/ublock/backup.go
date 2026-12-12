@@ -1,7 +1,6 @@
 package ublock
 
 import (
-	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
@@ -34,15 +33,15 @@ func loadOriginSettings(file string) (OriginSettings, error) {
 	if err != nil {
 		return OriginSettings{}, fmt.Errorf("read settings_file: %w", err)
 	}
-	fields, err := jsonutil.Strict.Decode[map[string]jsontext.Value](bytes.NewReader(data))
+	fields, err := jsonutil.Strict.Unmarshal[map[string]jsontext.Value](data)
 	if err != nil {
 		return OriginSettings{}, wrap("settings_file", err)
 	}
 	if _, backup := fields["userSettings"]; !backup {
-		settings, err := jsonutil.Strict.Decode[OriginSettings](bytes.NewReader(data))
+		settings, err := jsonutil.Strict.Unmarshal[OriginSettings](data)
 		return settings, wrap("settings_file", err)
 	}
-	backup, err := jsonutil.Strict.Decode[originBackup](bytes.NewReader(data))
+	backup, err := jsonutil.Strict.Unmarshal[originBackup](data)
 	if err != nil {
 		return OriginSettings{}, wrap("settings_file", err)
 	}

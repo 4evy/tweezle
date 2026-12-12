@@ -2,8 +2,6 @@ package file
 
 import (
 	"bytes"
-	"encoding/json/jsontext"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +10,7 @@ import (
 	"path/filepath"
 	"syscall"
 
+	jsonutil "github.com/4evy/tweezle/internal/json"
 	"github.com/google/renameio/v2"
 )
 
@@ -57,23 +56,18 @@ func WriteExecutable(path string, data []byte) error {
 }
 
 func WriteTextIfChanged(path, text string) (bool, error) {
-	return writeIfChanged(path, []byte(text), DefaultFilePerm)
+	return WriteIfChanged(path, []byte(text), DefaultFilePerm)
 }
 
 func WriteJSONIfChanged(path string, value any, perm fs.FileMode) (bool, error) {
-	var data bytes.Buffer
-	err := json.MarshalEncode(
-		jsontext.NewEncoder(&data, jsontext.WithIndent("  ")),
-		value,
-		json.Deterministic(true),
-	)
+	data, err := jsonutil.MarshalDocument(value)
 	if err != nil {
 		return false, err
 	}
-	return writeIfChanged(path, data.Bytes(), perm)
+	return WriteIfChanged(path, data, perm)
 }
 
-func writeIfChanged(path string, data []byte, perm fs.FileMode) (bool, error) {
+func WriteIfChanged(path string, data []byte, perm fs.FileMode) (bool, error) {
 	current, err := os.ReadFile(path)
 	if err == nil && bytes.Equal(current, data) {
 		return false, nil

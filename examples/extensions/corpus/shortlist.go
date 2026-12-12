@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"cmp"
 	"fmt"
 	"maps"
@@ -20,8 +19,8 @@ func (r *researcher) shortlist() error {
 	if err != nil {
 		return err
 	}
-	var poolData record
-	if err := repojson.Default.DecodeInto(bytes.NewReader(data), &poolData); err != nil {
+	poolData, err := repojson.Default.Unmarshal[record](data)
+	if err != nil {
 		return fmt.Errorf("%s: %w", poolFile, err)
 	}
 	type review struct {

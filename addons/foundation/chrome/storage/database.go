@@ -1,7 +1,6 @@
 package storage
 
 import (
-	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -37,7 +36,7 @@ func rawJSONValue(raw jsontext.Value) (any, error) {
 	if len(raw) == 0 {
 		return nil, nil
 	}
-	return jsonutil.Default.Decode[any](bytes.NewReader(raw))
+	return jsonutil.Default.Unmarshal[any](raw)
 }
 
 func decodeStorageValue(raw []byte, encoding Encoding) (any, error) {
@@ -54,7 +53,7 @@ func decodeStorageValue(raw []byte, encoding Encoding) (any, error) {
 	} else if encoding != EncodingJSON {
 		return nil, fmt.Errorf("unsupported encoding %q", encoding)
 	}
-	return jsonutil.Default.Decode[any](bytes.NewReader(raw))
+	return jsonutil.Default.Unmarshal[any](raw)
 }
 
 func encodeStorageValue(document any, encoding Encoding) ([]byte, error) {

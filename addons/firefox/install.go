@@ -1,7 +1,6 @@
 package firefox
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -113,14 +112,14 @@ func (module Module) install(ctx context.Context, options tweezle.InstallOptions
 		profileDir = resolved
 	}
 	if policyPath != "" {
-		var output bytes.Buffer
-		if err := EncodePolicies(&output, policies); err != nil {
+		output, err := policyDocument(policies)
+		if err != nil {
 			return err
 		}
-		if _, err := fileutil.WriteTextIfChanged(policyPath, output.String()); err != nil {
+		if _, err := fileutil.WriteIfChanged(policyPath, output, fileutil.DefaultFilePerm); err != nil {
 			return fmt.Errorf("write Firefox policies %s: %w", policyPath, err)
 		}
-		if _, err := fileutil.WriteTextIfChanged(filepath.Join(options.Root, "policies.json"), output.String()); err != nil {
+		if _, err := fileutil.WriteIfChanged(filepath.Join(options.Root, "policies.json"), output, fileutil.DefaultFilePerm); err != nil {
 			return err
 		}
 	}

@@ -50,9 +50,34 @@ func (decoder Decoder) DecodeInto(reader io.Reader, value any) error {
 	return json.UnmarshalRead(reader, value, decoder.options)
 }
 
+// Unmarshal decodes one complete in-memory document without a streaming buffer
+func (decoder Decoder) Unmarshal[T any](data []byte) (T, error) {
+	var value T
+	if err := decoder.UnmarshalInto(data, &value); err != nil {
+		var zero T
+		return zero, err
+	}
+	return value, nil
+}
+
+// UnmarshalInto decodes a document into a caller-supplied destination
+func (decoder Decoder) UnmarshalInto(data []byte, value any) error {
+	return json.Unmarshal(data, value, decoder.options)
+}
+
 // DecodeFrom reads the next value from an existing JSON token stream.
 func (decoder Decoder) DecodeFrom(stream *jsontext.Decoder, value any) error {
 	return json.UnmarshalDecode(stream, value, decoder.options)
+}
+
+// MarshalDocument formats a complete file with stable keys and a final newline
+func MarshalDocument(value any) ([]byte, error) {
+	var data bytes.Buffer
+	encoder := jsontext.NewEncoder(&data, jsontext.WithIndent("  "))
+	if err := json.MarshalEncode(encoder, value, json.Deterministic(true)); err != nil {
+		return nil, err
+	}
+	return data.Bytes(), nil
 }
 
 // Normalize converts typed values to independent JSON data while preserving
@@ -63,5 +88,5 @@ func Normalize[T any](value any) (T, error) {
 		var zero T
 		return zero, err
 	}
-	return Default.Decode[T](bytes.NewReader(data))
+	return Default.Unmarshal[T](data)
 }

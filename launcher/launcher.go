@@ -2,7 +2,6 @@
 package launcher
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"maps"
@@ -215,7 +214,7 @@ func readConfig(path string) (launcherConfig, error) {
 	if err != nil {
 		return launcherConfig{}, err
 	}
-	configuration, err := jsonutil.Strict.Decode[launcherConfig](bytes.NewReader(data))
+	configuration, err := jsonutil.Strict.Unmarshal[launcherConfig](data)
 	if err != nil {
 		return launcherConfig{}, fmt.Errorf("decode launcher configuration %s: %w", path, err)
 	}
