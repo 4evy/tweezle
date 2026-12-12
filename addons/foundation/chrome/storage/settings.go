@@ -2,6 +2,8 @@ package storage
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -38,18 +40,25 @@ func parseSettingsSources(sources []SettingsSource) ([]parsedSettingsSource, err
 	parsed := make([]parsedSettingsSource, 0, len(sources))
 	var errs []error
 	for _, source := range sources {
-		settings, err := jsonutil.Strict.Decode[Settings](
-			bytes.NewReader(source.Data),
-		)
+		settings := &Settings{SchemaVersion: extensionSettingsSchemaVersion}
+		err := jsonutil.Strict.DecodeInto(bytes.NewReader(source.Data), &settings)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("parse extension settings file %s: %w", source.Name, err))
+			continue
+		}
+		if settings == nil {
+			errs = append(errs, fmt.Errorf("extension settings file %s must be an object", source.Name))
 			continue
 		}
 		if err := settings.validate(); err != nil {
 			errs = append(errs, fmt.Errorf("validate extension settings file %s: %w", source.Name, err))
 			continue
 		}
-		parsed = append(parsed, parsedSettingsSource{Name: source.Name, Settings: settings})
+		if err := settings.validateDeletionScope(source.Data); err != nil {
+			errs = append(errs, fmt.Errorf("validate extension settings file %s: %w", source.Name, err))
+			continue
+		}
+		parsed = append(parsed, parsedSettingsSource{Name: source.Name, Settings: *settings})
 	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
@@ -57,9 +66,42 @@ func parseSettingsSources(sources []SettingsSource) ([]parsedSettingsSource, err
 	return parsed, nil
 }
 
+// A null path must never widen a nested removal to the entire key. Empty
+// or null selectors on clear are also distinct from omitted selectors
+func (settings Settings) validateDeletionScope(data []byte) error {
+	if !slices.ContainsFunc(settings.Operations, func(op Operation) bool {
+		return op.Operation == OperationClear || op.Operation == OperationRemove
+	}) {
+		return nil
+	}
+	var selectors struct {
+		Operations []struct {
+			Key  jsontext.Value `json:"key"`
+			Path jsontext.Value `json:"path"`
+		} `json:"operations"`
+	}
+	if err := json.Unmarshal(data, &selectors); err != nil {
+		return err
+	}
+	for i, op := range settings.Operations {
+		fields := selectors.Operations[i]
+		switch op.Operation {
+		case OperationClear:
+			if len(fields.Key) != 0 || len(fields.Path) != 0 {
+				return fmt.Errorf("operations[%d] clear must not specify key or path", i)
+			}
+		case OperationRemove:
+			if fields.Path.Kind() == 'n' {
+				return fmt.Errorf("operations[%d] remove path must be a string when present", i)
+			}
+		}
+	}
+	return nil
+}
+
 func (settings Settings) validate() error {
 	var errs []error
-	if settings.SchemaVersion != 0 && settings.SchemaVersion != extensionSettingsSchemaVersion {
+	if settings.SchemaVersion != extensionSettingsSchemaVersion {
 		errs = append(errs, fmt.Errorf(
 			"schema_version must be %d when present, got %d",
 			extensionSettingsSchemaVersion,
