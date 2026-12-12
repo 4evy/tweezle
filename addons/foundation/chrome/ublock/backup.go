@@ -4,7 +4,6 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
-	"os"
 	"strings"
 
 	jsonutil "github.com/4evy/tweezle/internal/json"
@@ -25,32 +24,27 @@ type originBackup struct {
 	UserFilters            jsontext.Value `json:"userFilters"`
 }
 
-func loadOriginSettings(file string) (OriginSettings, error) {
-	if file == "" {
-		return OriginSettings{}, nil
+func decodeOriginSettings(data []byte) (OriginSettings, error) {
+	// Detect native backups by field presence, including explicit null
+	var header struct {
+		UserSettings jsontext.Value `json:"userSettings"`
 	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return OriginSettings{}, fmt.Errorf("read settings_file: %w", err)
+	if err := json.Unmarshal(data, &header); err != nil {
+		return OriginSettings{}, err
 	}
-	fields, err := jsonutil.Strict.Unmarshal[map[string]jsontext.Value](data)
-	if err != nil {
-		return OriginSettings{}, wrap("settings_file", err)
-	}
-	if _, backup := fields["userSettings"]; !backup {
-		settings, err := jsonutil.Strict.Unmarshal[OriginSettings](data)
-		return settings, wrap("settings_file", err)
+	if header.UserSettings == nil {
+		return jsonutil.Strict.Unmarshal[OriginSettings](data)
 	}
 	backup, err := jsonutil.Strict.Unmarshal[originBackup](data)
 	if err != nil {
-		return OriginSettings{}, wrap("settings_file", err)
+		return OriginSettings{}, err
 	}
 	if backup.UserSettings == nil || backup.SelectedFilterLists == nil || backup.Whitelist == nil {
-		return OriginSettings{}, fmt.Errorf("settings_file: uBlock backup must contain userSettings, selectedFilterLists, and whitelist")
+		return OriginSettings{}, fmt.Errorf("uBlock backup must contain userSettings, selectedFilterLists, and whitelist")
 	}
 	filters, err := backupFilterText(backup.UserFilters)
 	if err != nil {
-		return OriginSettings{}, wrap("settings_file.userFilters", err)
+		return OriginSettings{}, wrap("userFilters", err)
 	}
 	rules := strings.Join([]string{
 		backup.DynamicFilteringString,

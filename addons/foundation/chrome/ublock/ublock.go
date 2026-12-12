@@ -3,6 +3,7 @@ package ublock
 
 import (
 	"archive/zip"
+	"cmp"
 	_ "embed"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -144,7 +145,7 @@ func wrap(name string, err error) error {
 }
 
 func (config OriginConfig) Settings() (OriginSettings, error) {
-	settings, err := loadOriginSettings(config.SettingsFile)
+	settings, err := loadSettings(config.SettingsFile, decodeOriginSettings)
 	if err != nil {
 		return settings, err
 	}
@@ -156,12 +157,8 @@ func (config OriginConfig) Settings() (OriginSettings, error) {
 	if config.TrustedSites != nil {
 		settings.TrustedSites = config.TrustedSites
 	}
-	if config.UserFilters != nil {
-		settings.UserFilters = config.UserFilters
-	}
-	if config.Rules != nil {
-		settings.Rules = config.Rules
-	}
+	settings.UserFilters = cmp.Or(config.UserFilters, settings.UserFilters)
+	settings.Rules = cmp.Or(config.Rules, settings.Rules)
 	for name, values := range map[string]map[string]any{"user_settings": settings.UserSettings, "hidden_settings": settings.HiddenSettings} {
 		for key, value := range values {
 			if key == "" {
@@ -198,17 +195,20 @@ func (config OriginConfig) Settings() (OriginSettings, error) {
 }
 
 func (config LiteConfig) Settings() (LiteSettings, error) {
-	settings, err := loadSettings[LiteSettings](config.SettingsFile)
+	settings, err := loadSettings(config.SettingsFile, jsonutil.Strict.Unmarshal[LiteSettings])
 	if err != nil {
 		return settings, err
 	}
-	// Pointer and slice presence distinguish omission from explicit false/empty
-	target, inline := reflect.ValueOf(&settings).Elem(), reflect.ValueOf(config.LiteSettings)
-	for index := range target.NumField() {
-		if !inline.Field(index).IsNil() {
-			target.Field(index).Set(inline.Field(index))
-		}
+	// An explicit empty list clears the file's selection
+	if config.Rulesets != nil {
+		settings.Rulesets = config.Rulesets
 	}
+	settings.AutoReload = cmp.Or(config.AutoReload, settings.AutoReload)
+	settings.ShowBlockedCount = cmp.Or(config.ShowBlockedCount, settings.ShowBlockedCount)
+	settings.StrictBlockMode = cmp.Or(config.StrictBlockMode, settings.StrictBlockMode)
+	settings.PopupBlockMode = cmp.Or(config.PopupBlockMode, settings.PopupBlockMode)
+	settings.DeveloperMode = cmp.Or(config.DeveloperMode, settings.DeveloperMode)
+	settings.FilteringModes = cmp.Or(config.FilteringModes, settings.FilteringModes)
 	for setting, set := range map[string]bool{
 		"showBlockedCount": settings.ShowBlockedCount != nil,
 		"strictBlockMode":  settings.StrictBlockMode != nil,
@@ -251,7 +251,7 @@ func (settings LiteSettings) Validate() error {
 	return nil
 }
 
-func loadSettings[T any](file string) (T, error) {
+func loadSettings[T any](file string, decode func([]byte) (T, error)) (T, error) {
 	var settings T
 	if file == "" {
 		return settings, nil
@@ -260,7 +260,7 @@ func loadSettings[T any](file string) (T, error) {
 	if err != nil {
 		return settings, fmt.Errorf("read settings_file: %w", err)
 	}
-	settings, err = jsonutil.Strict.Unmarshal[T](data)
+	settings, err = decode(data)
 	return settings, wrap("settings_file", err)
 }
 
@@ -268,12 +268,12 @@ func overlay(defaults, overrides map[string]any) map[string]any {
 	if len(defaults) == 0 && len(overrides) == 0 {
 		return nil
 	}
-	out := maps.Clone(defaults)
-	if out == nil {
-		out = map[string]any{}
+	// File settings are freshly decoded. Only inline maps belong to the caller
+	if defaults == nil {
+		return maps.Clone(overrides)
 	}
-	maps.Copy(out, overrides)
-	return out
+	maps.Copy(defaults, overrides)
+	return defaults
 }
 
 func (config Config) AddExtensions(catalog extensions.Catalog) extensions.Catalog {
@@ -287,9 +287,7 @@ func (config Config) AddExtensions(catalog extensions.Catalog) extensions.Catalo
 		})
 	}
 	if config.Lite != nil && config.Lite.ShouldInstall() {
-		if catalog.ChromeStoreUpdateURL == "" {
-			catalog.ChromeStoreUpdateURL = StoreUpdateURL
-		}
+		catalog.ChromeStoreUpdateURL = cmp.Or(catalog.ChromeStoreUpdateURL, StoreUpdateURL)
 		catalog.UpdateURL = append(catalog.UpdateURL, extensions.UpdateURLExtension{
 			ID: LiteID, Name: "uBlock Origin Lite",
 			UpdateURL: catalog.ChromeStoreUpdateURL,
@@ -311,10 +309,7 @@ func (config OriginConfig) InstalledID() string {
 	return OriginID
 }
 func (config LiteConfig) InstalledID() string {
-	if config.ID != "" {
-		return config.ID
-	}
-	return LiteID
+	return cmp.Or(config.ID, LiteID)
 }
 
 // Script uses the extension's dashboard API so it updates assets, caches, and
@@ -349,16 +344,24 @@ func (config LiteConfig) StorageSource(manifestPath string) (storage.SettingsSou
 	return config.storageSource(settings, manifest, nil)
 }
 
+// Only editable fields belong in a rulesetConfig merge. A non-nil pointer
+// preserves false and an empty selection while omitting absent settings
+type rulesetConfig struct {
+	AutoReload       *bool     `json:"autoReload,omitzero"`
+	ShowBlockedCount *bool     `json:"showBlockedCount,omitzero"`
+	StrictBlockMode  *bool     `json:"strictBlockMode,omitzero"`
+	PopupBlockMode   *bool     `json:"popupBlockMode,omitzero"`
+	DeveloperMode    *bool     `json:"developerMode,omitzero"`
+	EnabledRulesets  *[]string `json:"enabledRulesets,omitzero"`
+}
+
 func (config LiteConfig) storageSource(settings LiteSettings, manifest liteManifest, nativeDefaults []string) (storage.SettingsSource, error) {
-	values := map[string]any{}
-	for key, value := range map[string]*bool{
-		"autoReload": settings.AutoReload, "showBlockedCount": settings.ShowBlockedCount,
-		"strictBlockMode": settings.StrictBlockMode, "popupBlockMode": settings.PopupBlockMode,
-		"developerMode": settings.DeveloperMode,
-	} {
-		if value != nil {
-			values[key] = *value
-		}
+	values := rulesetConfig{
+		AutoReload:       settings.AutoReload,
+		ShowBlockedCount: settings.ShowBlockedCount,
+		StrictBlockMode:  settings.StrictBlockMode,
+		PopupBlockMode:   settings.PopupBlockMode,
+		DeveloperMode:    settings.DeveloperMode,
 	}
 	if settings.Rulesets != nil {
 		// Standalone manifest compilation can only see stock defaults.
@@ -391,14 +394,15 @@ func (config LiteConfig) storageSource(settings LiteSettings, manifest liteManif
 			selected = append(selected, id)
 		}
 		seen := make(map[string]bool, len(selected))
-		values["enabledRulesets"] = slices.DeleteFunc(selected, func(id string) bool {
+		selected = slices.DeleteFunc(selected, func(id string) bool {
 			duplicate := seen[id]
 			seen[id] = true
 			return duplicate
 		})
+		values.EnabledRulesets = &selected
 	}
 	document := storage.Settings{}
-	if len(values) > 0 {
+	if values != (rulesetConfig{}) {
 		data, err := json.Marshal(values)
 		if err != nil {
 			return storage.SettingsSource{}, err
@@ -415,16 +419,12 @@ func (config LiteConfig) storageSource(settings LiteSettings, manifest liteManif
 }
 
 func (config Config) ManagedPolicies(aliases map[string]string, updateURL string) map[string]any {
-	if updateURL == "" {
-		updateURL = StoreUpdateURL
-	}
+	updateURL = cmp.Or(updateURL, StoreUpdateURL)
 	policies := map[string]any{}
 	managed := map[string]any{}
 	installs := map[string]any{}
 	add := func(id string, installation Installation, lite bool) {
-		if alias := aliases[id]; alias != "" {
-			id = alias
-		}
+		id = cmp.Or(aliases[id], id)
 		if len(installation.Managed) > 0 {
 			managed[id] = maps.Clone(installation.Managed)
 		}
