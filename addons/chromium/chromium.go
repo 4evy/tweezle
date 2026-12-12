@@ -1,6 +1,7 @@
 package chromium
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -42,18 +43,14 @@ type Browser struct {
 	launchContributionsApplied bool
 }
 
-func New(config Config) (Browser, error) {
-	var err error
-	config, err = config.useBundledUBlock()
+func New(input Config) (Browser, error) {
+	config, err := input.validated()
 	if err != nil {
-		return Browser{}, err
-	}
-	if err := config.Validate(); err != nil {
 		return Browser{}, err
 	}
 	browser := Browser{
 		Config:            config.Browser.normalized(),
-		Extensions:        config.UBlock.AddExtensions(config.Extensions),
+		Extensions:        config.Extensions,
 		UBlock:            config.UBlock,
 		ExtensionSettings: slices.Clone(config.ExtensionSettings.Files),
 		ExtensionRuntime:  slices.Clone(config.ExtensionSettings.Runtime),
@@ -79,16 +76,14 @@ func New(config Config) (Browser, error) {
 			preferences.PatchVariations,
 		)
 	}
-	for _, provider := range browser.providers {
-		contribution, err := providerContribution(provider, browser.Config)
+	for _, provider := range config.contributions {
+		contribution, err := provider.forBrowser(browser.Config)
 		if err != nil {
 			return Browser{}, err
 		}
 		browser.addContribution(contribution)
 	}
-	if config.Browser.SupportsManifestV2 != nil {
-		browser.Config.SupportsManifestV2 = config.Browser.SupportsManifestV2
-	}
+	browser.Config.SupportsManifestV2 = cmp.Or(config.Browser.SupportsManifestV2, browser.Config.SupportsManifestV2)
 	// Explicit aliases take precedence over provider defaults
 	browser.Config.ExtensionIDAliases = overlayValues(
 		browser.Config.ExtensionIDAliases,
@@ -107,24 +102,9 @@ func New(config Config) (Browser, error) {
 }
 
 func (browser *Browser) addContribution(contribution Contribution) {
-	if contribution.SupportsLoadExtension != nil {
-		browser.supportsLoadExtension = contribution.SupportsLoadExtension
-	}
-	if contribution.SupportsManifestV2 != nil {
-		browser.Config.SupportsManifestV2 = contribution.SupportsManifestV2
-	}
-	browser.PreferencePatches = slices.Concat(
-		browser.PreferencePatches,
-		contribution.PreferencePatches,
-	)
-	browser.LocalStatePatches = slices.Concat(
-		browser.LocalStatePatches,
-		contribution.LocalStatePatches,
-	)
-	browser.VariationPatches = slices.Concat(
-		browser.VariationPatches,
-		contribution.VariationPatches,
-	)
+	browser.supportsLoadExtension = cmp.Or(contribution.SupportsLoadExtension, browser.supportsLoadExtension)
+	browser.Config.SupportsManifestV2 = cmp.Or(contribution.SupportsManifestV2, browser.Config.SupportsManifestV2)
+	browser.addPatches(contribution.LaunchContribution)
 	browser.Config.Flags = slices.Concat(
 		browser.Config.Flags,
 		contribution.Flags,
@@ -133,10 +113,7 @@ func (browser *Browser) addContribution(contribution Contribution) {
 		browser.Config.ExtensionIDAliases,
 		contribution.ExtensionIDAliases,
 	)
-	browser.ManagedPolicies = overlayValues(
-		browser.ManagedPolicies,
-		contribution.ManagedPolicies,
-	)
+	maps.Copy(browser.ManagedPolicies, contribution.ManagedPolicies)
 }
 
 // overlayValues copies both layers so later contributions cannot mutate their
@@ -148,6 +125,12 @@ func overlayValues[M ~map[K]V, K comparable, V any](defaults, overrides M) M {
 	return values
 }
 
+func (browser *Browser) addPatches(patches LaunchContribution) {
+	browser.PreferencePatches = slices.Concat(browser.PreferencePatches, patches.PreferencePatches)
+	browser.LocalStatePatches = slices.Concat(browser.LocalStatePatches, patches.LocalStatePatches)
+	browser.VariationPatches = slices.Concat(browser.VariationPatches, patches.VariationPatches)
+}
+
 func (browser *Browser) addLaunchContributions(flags []string) {
 	if browser.launchContributionsApplied {
 		return
@@ -157,18 +140,7 @@ func (browser *Browser) addLaunchContributions(flags []string) {
 			contribution := launchProvider.LaunchContributions(
 				LaunchContext{Flags: slices.Clone(flags)},
 			)
-			browser.PreferencePatches = slices.Concat(
-				browser.PreferencePatches,
-				contribution.PreferencePatches,
-			)
-			browser.LocalStatePatches = slices.Concat(
-				browser.LocalStatePatches,
-				contribution.LocalStatePatches,
-			)
-			browser.VariationPatches = slices.Concat(
-				browser.VariationPatches,
-				contribution.VariationPatches,
-			)
+			browser.addPatches(contribution)
 		}
 	}
 	browser.launchContributionsApplied = true

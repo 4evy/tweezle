@@ -2,6 +2,7 @@ package chromium
 
 import (
 	"fmt"
+	"maps"
 
 	"github.com/4evy/tweezle/addons/foundation/chrome/extensions"
 )
@@ -11,19 +12,15 @@ import (
 func MergeManagedPolicies(configs ...Config) (map[string]any, error) {
 	documents := make([]map[string]any, 0, len(configs))
 	namespace := ""
-	for _, config := range configs {
-		var err error
-		config, err = config.useBundledUBlock()
-		if err != nil {
+	for _, input := range configs {
+		config, providerErr := input.resolveProviders()
+		if err := config.useBundledUBlock(); err != nil {
 			return nil, err
 		}
-		if err := config.validateProviders(); err != nil {
-			return nil, err
+		if providerErr != nil {
+			return nil, providerErr
 		}
-		current, err := config.policyNamespace()
-		if err != nil {
-			return nil, err
-		}
+		current := config.namespace
 		if namespace != "" && namespace != current {
 			return nil, fmt.Errorf("cannot merge %s and %s managed policy stores", namespace, current)
 		}
@@ -34,19 +31,19 @@ func MergeManagedPolicies(configs ...Config) (map[string]any, error) {
 		policies := map[string]any{}
 		aliases := map[string]string{}
 		browserConfig := config.Browser.normalized()
-		for _, provider := range config.Providers {
-			contribution, err := providerContribution(provider, browserConfig)
+		for _, provider := range config.contributions {
+			contribution, err := provider.forBrowser(browserConfig)
 			if err != nil {
 				return nil, err
 			}
-			policies = overlayValues(policies, contribution.ManagedPolicies)
-			aliases = overlayValues(aliases, contribution.ExtensionIDAliases)
+			maps.Copy(policies, contribution.ManagedPolicies)
+			maps.Copy(aliases, contribution.ExtensionIDAliases)
 		}
-		aliases = overlayValues(aliases, config.Browser.ExtensionIDAliases)
+		maps.Copy(aliases, config.Browser.ExtensionIDAliases)
 		if err := extensions.ValidateIDAliases(aliases); err != nil {
 			return nil, err
 		}
-		policies, err = mergeUBlockPolicies(policies, config.UBlock.ManagedPolicies(aliases, config.Extensions.ChromeStoreUpdateURL))
+		policies, err := mergeUBlockPolicies(policies, config.UBlock.ManagedPolicies(aliases, config.Extensions.ChromeStoreUpdateURL))
 		if err != nil {
 			return nil, err
 		}

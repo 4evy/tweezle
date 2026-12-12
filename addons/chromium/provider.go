@@ -25,13 +25,6 @@ type BrowserContextProvider interface {
 	ContributionsForBrowser(BrowserConfig) (Contribution, error)
 }
 
-func providerContribution(provider Provider, config BrowserConfig) (Contribution, error) {
-	if contextual, ok := provider.(BrowserContextProvider); ok {
-		return contextual.ContributionsForBrowser(config)
-	}
-	return provider.Contributions(), nil
-}
-
 // Contribution describes browser-specific additions to Chromium's shared paths.
 // Preference patches use the same maps and error handling as shared settings.
 // Flag additions follow configured flags and precede invocation overrides.
@@ -40,12 +33,10 @@ type Contribution struct {
 	BundledUBlockOriginID string
 	SupportsManifestV2    *bool
 	SupportsLoadExtension *bool
-	PreferencePatches     []PreferencePatch
-	LocalStatePatches     []PreferencePatch
-	VariationPatches      []PreferencePatch
-	Flags                 []string
-	ExtensionIDAliases    map[string]string
-	ManagedPolicies       map[string]any
+	LaunchContribution
+	Flags              []string
+	ExtensionIDAliases map[string]string
+	ManagedPolicies    map[string]any
 }
 
 // LaunchProvider contributes preference patches using the effective static

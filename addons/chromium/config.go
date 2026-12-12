@@ -107,17 +107,22 @@ func LoadConfig(path string, providers ...ProviderAddon) (Config, error) {
 }
 
 func (config Config) Validate() error {
-	var err error
-	config, err = config.useBundledUBlock()
-	if err != nil {
-		return err
+	_, err := config.validated()
+	return err
+}
+
+func (config Config) validated() (resolvedConfig, error) {
+	resolved, providerErr := config.resolveProviders()
+	if err := resolved.useBundledUBlock(); err != nil {
+		return resolvedConfig{}, err
 	}
-	return errors.Join(
+	catalog := resolved.UBlock.AddExtensions(config.Extensions)
+	err := errors.Join(
 		config.Browser.validate(),
-		config.validateProviders(),
-		config.UBlock.Validate(),
-		config.validateUBlockCapability(),
-		config.validateExtensionLoading(),
+		providerErr,
+		resolved.UBlock.Validate(),
+		resolved.validateUBlockCapability(),
+		resolved.validateExtensionLoading(),
 		config.Browser.Preferences.Cookies.Validate(),
 		config.Browser.Preferences.ValidateVariations(),
 		sites.Validate(config.Browser.Sites),
@@ -127,8 +132,10 @@ func (config Config) Validate() error {
 			config.ExtensionSettings.Files,
 		),
 		validateExtensionRuntime(config.ExtensionSettings.Runtime),
-		extensions.ValidateCatalog(config.UBlock.AddExtensions(config.Extensions)),
+		extensions.ValidateCatalog(catalog),
 	)
+	resolved.Extensions = catalog
+	return resolved, err
 }
 
 func (config BrowserConfig) validate() error {

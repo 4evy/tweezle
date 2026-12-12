@@ -10,36 +10,32 @@ import (
 	"strings"
 
 	"github.com/4evy/tweezle/addons/foundation/chrome/ublock"
-	"github.com/4evy/tweezle/internal/reflectutil"
 )
 
 // useBundledUBlock selects a provider's component before validating or adding
 // downloads. Copy the user configuration so resolving defaults cannot mutate it
-func (config Config) useBundledUBlock() (Config, error) {
+func (config *resolvedConfig) useBundledUBlock() error {
 	if config.UBlock.Origin == nil {
-		return config, nil
+		return nil
 	}
-	for _, provider := range config.Providers {
-		if reflectutil.IsNil(provider) || provider.Validate() != nil {
-			continue
-		}
-		id := provider.Contributions().BundledUBlockOriginID
+	for _, provider := range config.contributions {
+		id := provider.defaults.BundledUBlockOriginID
 		if id == "" {
 			continue
 		}
 		origin := *config.UBlock.Origin
 		if origin.Install != nil && *origin.Install {
-			return config, errors.New("this browser bundles uBlock Origin; omit ublock.origin.install or set it to false to configure the bundled copy")
+			return errors.New("this browser bundles uBlock Origin; omit ublock.origin.install or set it to false to configure the bundled copy")
 		}
 		if origin.ExtensionDir != "" || (origin.ID != "" && origin.ID != id) {
-			return config, errors.New("this browser's uBlock Origin settings must target its bundled component; omit extension_dir and id")
+			return errors.New("this browser's uBlock Origin settings must target its bundled component; omit extension_dir and id")
 		}
 		origin.Install = new(false)
 		origin.Builtin = true
 		origin.ID = id
 		config.UBlock.Origin = &origin
 	}
-	return config, nil
+	return nil
 }
 
 func (config *Config) resolveUBlockPaths(directory string) {
@@ -142,45 +138,32 @@ func (browser Browser) checkUBlockCapability(ctx context.Context, executable str
 // Extension dictionaries are independent contributions. Merge their members
 // while rejecting conflicting settings for the same extension
 func mergeUBlockPolicies(existing, native map[string]any) (map[string]any, error) {
-	var merge func(map[string]any, map[string]any) (map[string]any, error)
-	merge = func(left, right map[string]any) (map[string]any, error) {
-		out := overlayValues(left, map[string]any{})
-		for key, value := range right {
-			previous, found := out[key]
-			if !found {
-				out[key] = value
-				continue
-			}
-			a, aok := previous.(map[string]any)
-			b, bok := value.(map[string]any)
-			if aok && bok {
-				combined, err := merge(a, b)
-				if err != nil {
-					return nil, fmt.Errorf("%s: %w", key, err)
-				}
-				out[key] = combined
-			} else {
-				if _, err := MergePolicyDocuments(map[string]any{key: previous}, map[string]any{key: value}); err != nil {
-					return nil, err
-				}
-			}
+	out := overlayValues(existing, nil)
+	for key, value := range native {
+		previous, found := existing[key]
+		if !found {
+			out[key] = value
+			continue
 		}
-		return out, nil
+		left, leftObject := previous.(map[string]any)
+		right, rightObject := value.(map[string]any)
+		if leftObject && rightObject {
+			combined, err := mergeUBlockPolicies(left, right)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", key, err)
+			}
+			out[key] = combined
+			continue
+		}
+		if _, err := MergePolicyDocuments(map[string]any{key: previous}, map[string]any{key: value}); err != nil {
+			return nil, err
+		}
 	}
-	return merge(existing, native)
+	return out, nil
 }
 
-func (config Config) validateUBlockCapability() error {
-	supported := config.Browser.SupportsManifestV2
-	if supported == nil {
-		for _, provider := range config.Providers {
-			if !reflectutil.IsNil(provider) && provider.Validate() == nil {
-				if capability := provider.Contributions().SupportsManifestV2; capability != nil {
-					supported = capability
-				}
-			}
-		}
-	}
+func (config resolvedConfig) validateUBlockCapability() error {
+	supported := config.supportsManifestV2
 	if config.UBlock.Origin != nil && supported != nil && !*supported {
 		return errors.New("browser does not support Manifest V2 required by uBlock Origin; use [ublock.lite] (Manifest V3) instead")
 	}
