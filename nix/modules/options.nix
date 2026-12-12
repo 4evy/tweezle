@@ -65,10 +65,11 @@ let
       "chromium"
   ) (builtins.attrNames policyConfigurations);
 
+  policyRenderer = lib.trivial.defaultTo packageSet.tweezle cfg.package;
   managedPolicyFiles = lib.attrsets.mapAttrs (
     engine: names:
     pkgs.runCommandLocal "tweezle-${engine}-managed-policy.json" { } ''
-      ${lib.strings.escapeShellArg (lib.meta.getExe packageSet.tweezle)} policy render \
+      ${lib.strings.escapeShellArg (lib.meta.getExe policyRenderer)} policy render \
         ${lib.strings.escapeShellArgs (map (name: generatedFiles.${name}) names)} \
         --output "$out"
     ''
