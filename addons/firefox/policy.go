@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"slices"
 
 	"github.com/4evy/tweezle"
 )
@@ -31,6 +32,18 @@ func (config Config) policies() (map[string]any, error) {
 			}
 			if extension.UpdatesDisabled != nil {
 				entry["updates_disabled"] = *extension.UpdatesDisabled
+			}
+			if extension.DefaultArea != "" {
+				entry["default_area"] = extension.DefaultArea
+			}
+			if extension.PrivateBrowsing != nil {
+				entry["private_browsing"] = *extension.PrivateBrowsing
+			}
+			if extension.AllowedPermissions != nil {
+				entry["allowed_permissions"] = slices.Clone(extension.AllowedPermissions)
+			}
+			if extension.BlockedPermissions != nil {
+				entry["blocked_permissions"] = slices.Clone(extension.BlockedPermissions)
 			}
 			extensions[extension.ID] = entry
 		}

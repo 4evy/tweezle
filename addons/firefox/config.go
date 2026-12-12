@@ -55,13 +55,17 @@ type ModePaths struct {
 // Firefox performs installation and signature verification on its next start
 // Builds supporting URL-free installation resolve the ID through Mozilla's
 // repository or the supplied self-hosted UpdateURL manifest
-// https://github.com/mozilla-firefox/firefox/commit/278d47d09212d72abd123c1ddf98187292df290f
+// https://redirect.github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_RELEASE/browser/components/enterprisepolicies/schemas/policies-schema.json
 type ExtensionConfig struct {
-	ID               string `toml:"id"`
-	InstallURL       string `toml:"install_url"`
-	UpdateURL        string `toml:"update_url"`
-	InstallationMode string `toml:"installation_mode"`
-	UpdatesDisabled  *bool  `toml:"updates_disabled"`
+	ID                 string   `toml:"id"`
+	InstallURL         string   `toml:"install_url"`
+	UpdateURL          string   `toml:"update_url"`
+	InstallationMode   string   `toml:"installation_mode"`
+	UpdatesDisabled    *bool    `toml:"updates_disabled"`
+	DefaultArea        string   `toml:"default_area"`
+	PrivateBrowsing    *bool    `toml:"private_browsing"`
+	AllowedPermissions []string `toml:"allowed_permissions"`
+	BlockedPermissions []string `toml:"blocked_permissions"`
 }
 
 var launcherNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -101,6 +105,9 @@ func (config Config) Validate() error {
 			errs = append(errs, fmt.Errorf("firefox extension ID %q is empty, reserved, or duplicated", extension.ID))
 		}
 		ids[extension.ID] = true
+		if extension.DefaultArea != "" && extension.DefaultArea != "navbar" && extension.DefaultArea != "menupanel" {
+			errs = append(errs, fmt.Errorf("firefox extension %q default_area must be navbar or menupanel", extension.ID))
+		}
 		if extension.InstallationMode != "" && extension.InstallationMode != "force_installed" && extension.InstallationMode != "normal_installed" {
 			errs = append(errs, fmt.Errorf("firefox extension %q installation_mode must be force_installed or normal_installed", extension.ID))
 		}

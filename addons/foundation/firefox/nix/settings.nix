@@ -78,6 +78,13 @@ in
         "normal_installed"
         "force_installed"
       ]) "Installation mode; defaults to normal_installed.";
+      default_area = optional (types.enum [
+        "navbar"
+        "menupanel"
+      ]) "Place the extension button in the toolbar or the extensions panel.";
+      private_browsing = schema.optionalBool "Control extension access in private windows.";
+      allowed_permissions = optionalStringList "Permissions allowed for this extension.";
+      blocked_permissions = optionalStringList "Permissions blocked for this extension.";
       updates_disabled = schema.optionalBool "Whether Firefox disables updates for this extension.";
     }
   )) "Extensions translated into the ExtensionSettings policy.";

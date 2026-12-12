@@ -48,6 +48,8 @@ profile_dir = "${config_home}/mozilla/firefox/REPLACE.default-release"
 # id = "uBlock0@raymondhill.net"
 # install_url = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
 # installation_mode = "normal_installed"
+# default_area = "navbar" # navbar | menupanel
+# private_browsing = false
 
 # Extensions must support storage.managed. Local/sync storage is not changed
 # [firefox.extension_settings."uBlock0@raymondhill.net"]
