@@ -14,14 +14,14 @@ import (
 )
 
 // Keep staged files and backups beside their destinations, which may be on
-// different filesystems. Only verified download caches are reusable on failure
+// different filesystems. Even a cache path may be in use by a previous install
 type installBatch struct {
 	temporary []string
 	changes   []installChange
 }
 
 type installChange struct {
-	expected       externalExtensionManifest
+	expected       *externalExtensionManifest
 	source, target string
 	directory      bool
 	backup         string
@@ -34,7 +34,7 @@ func (batch *installBatch) cleanup() {
 	}
 }
 
-func (batch *installBatch) stageJSON(target string, value any, mode os.FileMode, expected externalExtensionManifest) error {
+func (batch *installBatch) stageJSON(target string, value any, mode os.FileMode, expected *externalExtensionManifest) error {
 	dir, err := os.MkdirTemp(filepath.Dir(target), ".tweezle-json-")
 	if err != nil {
 		return err
@@ -86,12 +86,12 @@ func (batch *installBatch) commit(ctx context.Context) (err error) {
 			return err
 		}
 		change := &batch.changes[i]
-		if !change.directory && filepath.Base(change.target) != filepath.Base(externalStateFile) {
+		if change.expected != nil {
 			current, err := readDefinition(change.target)
 			if err != nil {
 				return err
 			}
-			if (current == nil) != (change.expected == nil) || !maps.Equal(current, change.expected) {
+			if (current == nil) != (*change.expected == nil) || !maps.Equal(current, *change.expected) {
 				return fmt.Errorf("extension definition changed during installation: %s", change.target)
 			}
 		}
