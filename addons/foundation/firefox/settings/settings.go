@@ -2,7 +2,6 @@
 package settings
 
 import (
-	"bytes"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
@@ -190,20 +189,12 @@ func (catalog Catalog) values(profile firefox.Profile, values map[string]any, ca
 	return result, errors.Join(errs...)
 }
 
-func normalize(value any) (any, error) {
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	return jsonutil.Default.Decode[any](bytes.NewReader(data))
-}
-
 // Compile prepares a schema for repeated validation
 func (schema Schema) Compile() (*CompiledSchema, error) {
 	compiler := jsonschema.NewCompiler()
 	compiler.DefaultDraft(jsonschema.Draft2020)
 	const resource = "urn:browser:fork-preference"
-	document, err := normalize(schema)
+	document, err := jsonutil.Normalize[any](schema)
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +222,7 @@ func (schema *CompiledSchema) Validate(value any, path string) error {
 }
 
 func (schema *CompiledSchema) validatedValue(value any, path string) (any, error) {
-	value, err := normalize(value)
+	value, err := jsonutil.Normalize[any](value)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}

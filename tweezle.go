@@ -10,6 +10,7 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -251,26 +252,10 @@ func equalPolicyJSON(left, right any) bool {
 	switch left := left.(type) {
 	case map[string]any:
 		right, ok := right.(map[string]any)
-		if !ok || len(left) != len(right) {
-			return false
-		}
-		for key, x := range left {
-			if y, exists := right[key]; !exists || !equalPolicyJSON(x, y) {
-				return false
-			}
-		}
-		return true
+		return ok && maps.EqualFunc(left, right, equalPolicyJSON)
 	case []any:
 		right, ok := right.([]any)
-		if !ok || len(left) != len(right) {
-			return false
-		}
-		for i, x := range left {
-			if !equalPolicyJSON(x, right[i]) {
-				return false
-			}
-		}
-		return true
+		return ok && slices.EqualFunc(left, right, equalPolicyJSON)
 	case jsonv1.Number:
 		right, ok := right.(jsonv1.Number)
 		return ok && (left == right || equalPolicyNumber(left.String(), right.String()))

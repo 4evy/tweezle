@@ -57,15 +57,15 @@ type ModePaths struct {
 // repository or the supplied self-hosted UpdateURL manifest
 // https://redirect.github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_RELEASE/browser/components/enterprisepolicies/schemas/policies-schema.json
 type ExtensionConfig struct {
-	ID                 string   `toml:"id"`
-	InstallURL         string   `toml:"install_url"`
-	UpdateURL          string   `toml:"update_url"`
-	InstallationMode   string   `toml:"installation_mode"`
-	UpdatesDisabled    *bool    `toml:"updates_disabled"`
-	DefaultArea        string   `toml:"default_area"`
-	PrivateBrowsing    *bool    `toml:"private_browsing"`
-	AllowedPermissions []string `toml:"allowed_permissions"`
-	BlockedPermissions []string `toml:"blocked_permissions"`
+	ID                 string   `toml:"id" json:"-"`
+	InstallURL         string   `toml:"install_url" json:"install_url,omitzero"`
+	UpdateURL          string   `toml:"update_url" json:"update_url,omitzero"`
+	InstallationMode   string   `toml:"installation_mode" json:"installation_mode,omitzero"`
+	UpdatesDisabled    *bool    `toml:"updates_disabled" json:"updates_disabled,omitzero"`
+	DefaultArea        string   `toml:"default_area" json:"default_area,omitzero"`
+	PrivateBrowsing    *bool    `toml:"private_browsing" json:"private_browsing,omitzero"`
+	AllowedPermissions []string `toml:"allowed_permissions" json:"allowed_permissions,omitzero"`
+	BlockedPermissions []string `toml:"blocked_permissions" json:"blocked_permissions,omitzero"`
 }
 
 var launcherNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)

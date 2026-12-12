@@ -2,6 +2,7 @@
 package json
 
 import (
+	"bytes"
 	jsonv1 "encoding/json"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -52,4 +53,15 @@ func (decoder Decoder) DecodeInto(reader io.Reader, value any) error {
 // DecodeFrom reads the next value from an existing JSON token stream.
 func (decoder Decoder) DecodeFrom(stream *jsontext.Decoder, value any) error {
 	return json.UnmarshalDecode(stream, value, decoder.options)
+}
+
+// Normalize converts typed values to independent JSON data while preserving
+// exact numbers, including those nested inside maps and arrays
+func Normalize[T any](value any) (T, error) {
+	data, err := json.Marshal(value)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	return Default.Decode[T](bytes.NewReader(data))
 }

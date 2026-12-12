@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"slices"
 
 	"github.com/4evy/tweezle"
+	jsonutil "github.com/4evy/tweezle/internal/json"
 )
 
 // policies mirrors upstream Policies.sys.mjs: ExtensionSettings installs XPI
@@ -17,37 +17,18 @@ import (
 func (config Config) policies() (map[string]any, error) {
 	generated := map[string]any{}
 	if len(config.Extensions) > 0 {
-		extensions := map[string]any{}
+		extensions := make(map[string]ExtensionConfig, len(config.Extensions))
 		for _, extension := range config.Extensions {
-			mode := extension.InstallationMode
-			if mode == "" {
-				mode = "normal_installed"
+			if extension.InstallationMode == "" {
+				extension.InstallationMode = "normal_installed"
 			}
-			entry := map[string]any{"installation_mode": mode}
-			if extension.InstallURL != "" {
-				entry["install_url"] = extension.InstallURL
-			}
-			if extension.UpdateURL != "" {
-				entry["update_url"] = extension.UpdateURL
-			}
-			if extension.UpdatesDisabled != nil {
-				entry["updates_disabled"] = *extension.UpdatesDisabled
-			}
-			if extension.DefaultArea != "" {
-				entry["default_area"] = extension.DefaultArea
-			}
-			if extension.PrivateBrowsing != nil {
-				entry["private_browsing"] = *extension.PrivateBrowsing
-			}
-			if extension.AllowedPermissions != nil {
-				entry["allowed_permissions"] = slices.Clone(extension.AllowedPermissions)
-			}
-			if extension.BlockedPermissions != nil {
-				entry["blocked_permissions"] = slices.Clone(extension.BlockedPermissions)
-			}
-			extensions[extension.ID] = entry
+			extensions[extension.ID] = extension
 		}
-		generated["ExtensionSettings"] = extensions
+		entries, err := jsonutil.Normalize[map[string]any](extensions)
+		if err != nil {
+			return nil, fmt.Errorf("encode Firefox ExtensionSettings: %w", err)
+		}
+		generated["ExtensionSettings"] = entries
 	}
 	if len(config.ExtensionSettings) > 0 {
 		extensions := map[string]any{}

@@ -3,7 +3,6 @@ package policies
 
 import (
 	"bytes"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -130,20 +129,10 @@ func (catalog Catalog) Resolve(config any, raw map[string]any) (map[string]any, 
 		}
 		values[rule.Policy] = resolved
 	}
-	values, err := normalize(values)
+	values, err := jsonutil.Normalize[map[string]any](values)
 	errs = append(errs, err)
-	raw, err = normalize(raw)
+	raw, err = jsonutil.Normalize[map[string]any](raw)
 	errs = append(errs, err)
 	merged, err := tweezle.MergePolicies(values, raw)
 	return merged, errors.Join(append(errs, err)...)
-}
-
-// Normalize JSON types so identical TOML and Go numbers agree and nested
-// dictionaries in contributions do not alias the caller's configuration
-func normalize(values map[string]any) (map[string]any, error) {
-	data, err := json.Marshal(values)
-	if err != nil {
-		return nil, fmt.Errorf("encode managed policies: %w", err)
-	}
-	return jsonutil.Default.Decode[map[string]any](bytes.NewReader(data))
 }
