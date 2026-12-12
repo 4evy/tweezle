@@ -94,6 +94,7 @@ noise = true
 # extension_proxy = true
 # bangs = true
 # spellcheck_files = true
+# web_push = true
 # Browser and component update checks depend on the build and component schema
 # browser_updates = true
 # uBlock asset fetching is separate from update checks

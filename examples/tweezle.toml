@@ -70,6 +70,9 @@ external_extension_dirs = [
 
 # --- 3. Profile preferences ---------------------------------------------------
 
+# [browser.preferences]
+# ctrl_tab_mru = true # Cycle through tabs in recent order on Chromium 157+
+
 # Cookie recipe: clear most cookies on exit, keep logins on example.com, block
 # tracker.example, and block third-party cookies
 # Each supplied exception list replaces existing exceptions of that type
@@ -197,7 +200,7 @@ external_extension_dirs = [
 # These overrides affect downloads only, independently of browser.user_agent
 
 # [extensions.network]
-# chrome_version = "152.0.7971.0" # Hypothetical override; normally omit
+# chrome_version = "159.0.8154.58" # Normally omit to use automatic detection
 # user_agent = "tweezle/1.0" # Optional download identity override
 # timeout_seconds = 60
 # retry_max = 3 # Set to 0 to disable retries

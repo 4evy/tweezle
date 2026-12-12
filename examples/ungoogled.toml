@@ -56,6 +56,7 @@ tab_hover_cards = "tooltip" # none | tooltip
 # hide_extensions_menu = true
 # hide_fullscreen_exit_ui = true
 # hide_tab_close_buttons = true
+# hide_window_buttons = true
 # remove_grab_handle = true
 # hide_crashed_bubble = true
 # force_punycode_hostnames = true
