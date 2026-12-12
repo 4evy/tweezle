@@ -24,6 +24,7 @@ let
   };
 in
 {
+  ctrl_tab_mru = schema.optionalBool "Cycle through tabs in recent order with Ctrl+Tab on Chromium 157 and newer.";
   values = optional (types.listOf preferenceValue) "Values written to Chromium Preferences.";
   local_state_values = optional (types.listOf preferenceValue) ''
     Values written to Chromium Local State.

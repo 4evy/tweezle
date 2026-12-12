@@ -1,5 +1,5 @@
 {
-  "audited_against": "brave-core v1.99.1 (fd0d4e1823271c7e47ded84b65c9a5fa500da920) on Chromium 155.0.8059.16",
+  "audited_against": "brave-core v1.101.63 (c144fb58e523f3bc40fc4c79ab9b306fc0416063) on Chromium 159.0.8154.59",
   "profile": {
     "tabs.hover_mode": "brave.tabs.hover_mode",
     "tabs.vertical": "brave.tabs.vertical_tabs_enabled",
@@ -597,6 +597,10 @@
       "local_state": [
         {
           "path": "metrics.reporting_enabled",
+          "mode": "identity"
+        },
+        {
+          "path": "user_experience_metrics.reporting_enabled",
           "mode": "identity"
         }
       ],

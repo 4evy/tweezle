@@ -9,7 +9,11 @@ import (
 
 const acceleratorAddedKey = "added"
 
+// CtrlTabMRU is the shared Chromium preference for recent tab order
+const CtrlTabMRU = "browser.ctrl_tab_mru"
+
 type Defaults struct {
+	CtrlTabMRU       *bool         `toml:"ctrl_tab_mru"`
 	Values           []Value       `toml:"values"`
 	LocalStateValues []Value       `toml:"local_state_values"`
 	VariationValues  []Value       `toml:"variation_values"`
@@ -78,12 +82,17 @@ func (builder *Builder) Values() []Value {
 }
 
 func (config Defaults) HasPreferences() bool {
-	return len(config.Values) > 0 ||
+	return config.CtrlTabMRU != nil || len(config.Values) > 0 ||
 		len(config.Accelerators) > 0 ||
 		config.Cookies.HasPolicy()
 }
 
 func (config Defaults) PatchPreferences(preferences map[string]any) error {
+	if config.CtrlTabMRU != nil {
+		if err := SetNestedValue(preferences, CtrlTabMRU, *config.CtrlTabMRU); err != nil {
+			return err
+		}
+	}
 	if err := PatchValues(preferences, config.Values, "set preference"); err != nil {
 		return err
 	}

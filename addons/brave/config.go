@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/4evy/tweezle/addons/chromium"
+	"github.com/4evy/tweezle/addons/foundation/chrome/profile"
 )
 
 // Config exposes preferences implemented by Brave rather than upstream
@@ -190,6 +191,11 @@ func (config Config) profilePreferenceValues() []chromium.PreferenceValue {
 		}
 	}
 	values := config.featureProfilePreferenceValues()
+	// Brave migrates its legacy key on startup. Keep both in sync for
+	// profiles shared across releases before applying explicit overrides
+	if mru := config.Behavior.CycleTabsByMostRecentUse; mru != nil {
+		values = append(values, chromium.PreferenceValue{Path: profile.CtrlTabMRU, Value: *mru})
+	}
 	values = append(values, metadata.PreferenceValues(metadata.Profile, config)...)
 	return append(values, config.ProfileValues...)
 }
