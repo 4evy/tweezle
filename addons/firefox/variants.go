@@ -1,6 +1,7 @@
 package firefox
 
 import (
+	"cmp"
 	_ "embed"
 	"fmt"
 	"slices"
@@ -44,27 +45,14 @@ func (config Config) defaults() Config {
 	if config.Variant == "" && len(config.Providers) == 1 {
 		config.Variant = config.Providers[0].Variant()
 	}
-	if config.Variant == "" {
-		config.Variant = "firefox"
-	}
+	config.Variant = cmp.Or(config.Variant, "firefox")
 	preset, known := variants[config.Variant]
-	if config.Name == "" {
-		config.Name = preset.Name
-		if !known {
-			config.Name = config.Variant
-		}
-	}
-	if config.ExecutableName == "" {
-		config.ExecutableName = config.Variant + "-configured"
-	}
-	if config.Linux.LauncherName == "" {
-		config.Linux.LauncherName = preset.LinuxLauncher
-	}
-	if config.MacOS.AppDir == "" && known {
-		config.MacOS.AppDir = "/Applications/" + preset.MacApp + ".app"
-	}
-	if config.MacOS.LauncherPath == "" && known {
-		config.MacOS.LauncherPath = "Contents/MacOS/" + preset.MacLauncher
+	config.Name = cmp.Or(config.Name, preset.Name, config.Variant)
+	config.ExecutableName = cmp.Or(config.ExecutableName, config.Variant+"-configured")
+	config.Linux.LauncherName = cmp.Or(config.Linux.LauncherName, preset.LinuxLauncher)
+	if known {
+		config.MacOS.AppDir = cmp.Or(config.MacOS.AppDir, "/Applications/"+preset.MacApp+".app")
+		config.MacOS.LauncherPath = cmp.Or(config.MacOS.LauncherPath, "Contents/MacOS/"+preset.MacLauncher)
 	}
 	return config
 }

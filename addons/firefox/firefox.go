@@ -92,10 +92,8 @@ func (module Module) preferences(options tweezle.ApplyOptions) (map[string]any, 
 	if len(options.Settings) != 0 {
 		return nil, errors.New("firefox does not accept Chromium extension-settings files; use firefox.extension_settings for managed settings")
 	}
-	preferences := maps.Clone(module.Config.Preferences)
-	if preferences == nil {
-		preferences = map[string]any{}
-	}
+	preferences := make(map[string]any, len(module.Config.Preferences))
+	maps.Copy(preferences, module.Config.Preferences)
 	if options.Input != nil {
 		input, err := jsonutil.Strict.Unmarshal[ApplyInput](options.Input)
 		if err != nil {

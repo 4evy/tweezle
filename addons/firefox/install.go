@@ -1,6 +1,7 @@
 package firefox
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -55,10 +56,7 @@ func (module Module) install(ctx context.Context, options tweezle.InstallOptions
 	if len(policies) > 0 && policyPath == "" {
 		return errors.New("firefox policy and extension installation requires firefox.paths.<platform>.policies_file at the browser's policy destination; alternatively run tweezle policy render and install its output separately")
 	}
-	profileDir := expandPath(options.ProfileDir)
-	if profileDir == "" {
-		profileDir = target.ProfileDir
-	}
+	profileDir := cmp.Or(expandPath(options.ProfileDir), target.ProfileDir)
 	flags := slices.Concat(config.Flags, options.Flags)
 	if profileDir != "" {
 		profileDir, err = filepath.Abs(profileDir)

@@ -3,10 +3,12 @@ package librewolf
 
 import (
 	"bytes"
+	"cmp"
 	_ "embed"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -83,10 +85,7 @@ func (config Config) Prepare(profile firefox.Profile) (firefox.Contribution, err
 	if err != nil {
 		return contribution, err
 	}
-	configHome := os.Getenv("XDG_CONFIG_HOME")
-	if configHome == "" {
-		configHome = filepath.Join(home, ".config")
-	}
+	configHome := cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(home, ".config"))
 	path := strings.NewReplacer("${home}", home, "${config_home}", configHome).Replace(config.OverrideFile)
 	if !filepath.IsAbs(path) {
 		return contribution, errors.New("override_file must resolve to an absolute path")
@@ -113,12 +112,7 @@ func (config Config) Prepare(profile firefox.Profile) (firefox.Contribution, err
 			if err != nil {
 				return contribution, err
 			}
-			names := make([]string, 0, len(values))
-			for name := range values {
-				names = append(names, name)
-			}
-			slices.Sort(names)
-			for _, name := range names {
+			for _, name := range slices.Sorted(maps.Keys(values)) {
 				key, _ := json.Marshal(name)
 				value, err := json.Marshal(values[name])
 				if err != nil {

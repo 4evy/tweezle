@@ -38,10 +38,8 @@ func Addon() firefox.ProviderAddon { return firefox.NewProviderAddon[Config]("fl
 func (Config) Variant() string     { return "floorp" }
 func Metadata() settings.Catalog   { return settings.Load(embeddedMetadata) }
 func (config Config) values() (map[string]any, error) {
-	values := maps.Clone(config.Preferences)
-	if values == nil {
-		values = map[string]any{}
-	}
+	values := make(map[string]any, len(config.Preferences))
+	maps.Copy(values, config.Preferences)
 	keyboard := config.Keyboard
 	if enabled, configured := keyboard["enabled"]; configured {
 		const name = "floorp.keyboardshortcut.enabled"

@@ -1,6 +1,7 @@
 package firefox
 
 import (
+	"cmp"
 	json "encoding/json/v2"
 	"fmt"
 	"io"
@@ -17,9 +18,7 @@ func (config Config) policies() (map[string]any, error) {
 	if len(config.Extensions) > 0 {
 		extensions := make(map[string]ExtensionConfig, len(config.Extensions))
 		for _, extension := range config.Extensions {
-			if extension.InstallationMode == "" {
-				extension.InstallationMode = "normal_installed"
-			}
+			extension.InstallationMode = cmp.Or(extension.InstallationMode, "normal_installed")
 			extensions[extension.ID] = extension
 		}
 		entries, err := jsonutil.Normalize[map[string]any](extensions)

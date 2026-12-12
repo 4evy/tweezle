@@ -19,6 +19,8 @@ var catalog = settings.LoadCompiled(embeddedMetadata)
 //go:embed appearance.json
 var embeddedAppearance []byte
 
+type appearanceCatalog map[string]map[string]map[string]bool
+
 var appearance = loadAppearance()
 
 type Config struct {
@@ -29,18 +31,16 @@ type Config struct {
 func Addon() firefox.ProviderAddon { return firefox.NewProviderAddon[Config]("waterfox") }
 func (Config) Variant() string     { return "waterfox" }
 func Metadata() settings.Catalog   { return settings.Load(embeddedMetadata) }
-func loadAppearance() map[string]map[string]map[string]bool {
-	result, err := jsonutil.Strict.Unmarshal[map[string]map[string]map[string]bool](embeddedAppearance)
+func loadAppearance() appearanceCatalog {
+	result, err := jsonutil.Strict.Unmarshal[appearanceCatalog](embeddedAppearance)
 	if err != nil {
 		panic(fmt.Errorf("decode Waterfox appearance: %w", err))
 	}
 	return result
 }
 func (config Config) values() (map[string]any, error) {
-	values := maps.Clone(config.Preferences)
-	if values == nil {
-		values = map[string]any{}
-	}
+	values := make(map[string]any, len(config.Preferences))
+	maps.Copy(values, config.Preferences)
 	for group, choice := range config.Appearance {
 		choices, ok := appearance[group]
 		if !ok {
