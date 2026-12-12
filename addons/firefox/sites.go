@@ -27,10 +27,10 @@ var siteCookieDataPaths = []string{
 func siteDataPaths(configs []sites.Site) []string {
 	var cookies, quota []string
 	for _, config := range configs {
-		if config.Script != "" || config.ClearCookies || len(config.Cookies) > 0 {
+		if config.UsesCookies() {
 			cookies = siteCookieDataPaths
 		}
-		if config.Script != "" || config.ClearLocalStorage || len(config.LocalStorage) > 0 || len(config.LocalStorageRemove) > 0 || len(config.IndexedDB) > 0 {
+		if config.UsesLocalStorage() || config.UsesIndexedDB() {
 			quota = siteQuotaDataPaths
 		}
 	}

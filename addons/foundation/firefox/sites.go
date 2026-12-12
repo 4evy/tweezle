@@ -161,10 +161,11 @@ user_pref("network.connectivity-service.enabled", false);
 			cookieHosts[i] = domain
 		}
 		// Add deadlines as times, avoiding duration overflow for large limits
-		responseDeadline := time.Now().Add(siteTimeout(entry)).Add(scriptResponseGrace)
+		timeout := entry.Timeout(defaultSiteTimeout)
+		responseDeadline := time.Now().Add(timeout).Add(scriptResponseGrace)
 		siteCtx, stopSite := context.WithDeadline(ctx, responseDeadline)
 		_, err = client.call(siteCtx, "WebDriver:SetTimeouts", map[string]any{
-			"script": siteTimeout(entry).Milliseconds(),
+			"script": timeout.Milliseconds(),
 		})
 		if err == nil {
 			var response jsontext.Value
@@ -240,13 +241,6 @@ func verifyMarionetteProfile(response jsontext.Value, directory string, stagedPr
 		}
 	}
 	return fmt.Errorf("expected staged Firefox profile %q, got %q from Marionette", directory, actual)
-}
-
-func siteTimeout(entry sites.Site) time.Duration {
-	if entry.TimeoutSeconds > 0 {
-		return time.Duration(entry.TimeoutSeconds) * time.Second
-	}
-	return defaultSiteTimeout
 }
 
 type marionetteClient struct {

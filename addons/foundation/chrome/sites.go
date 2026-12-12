@@ -1,6 +1,7 @@
 package chromium
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -52,15 +53,12 @@ func PrepareSites(configs []sites.Site) ([]PreparedSite, error) {
 			return nil, fmt.Errorf("load inputs for site %s: %w", config.Origin, err)
 		}
 		entries[i] = PreparedSite{config: config, script: script, input: input}
-		if config.Script != "" || len(config.IndexedDB) > 0 {
+		if config.UsesIndexedDB() {
 			address, err := url.Parse(config.Origin)
 			if err != nil {
 				return nil, err
 			}
-			port := address.Port()
-			if port == "" {
-				port = "0"
-			}
+			port := cmp.Or(address.Port(), "0")
 			host := address.Hostname()
 			if strings.Contains(host, ":") {
 				host = "[" + strings.ReplaceAll(host, ":", "_") + "]"
@@ -69,6 +67,11 @@ func PrepareSites(configs []sites.Site) ([]PreparedSite, error) {
 		}
 	}
 	return entries, nil
+}
+
+// Timeout bounds this site's script and contributes to the browser deadline
+func (entry PreparedSite) Timeout() time.Duration {
+	return entry.config.Timeout(180 * time.Second)
 }
 
 // IndexedDBPaths returns LevelDB, blobs and SQLite for this exact origin
@@ -157,8 +160,7 @@ func EvaluateSitesCommand(ctx context.Context, prefix []string, root string, ent
 		}
 	}()
 	usesCookies := slices.ContainsFunc(entries, func(entry PreparedSite) bool {
-		site := entry.config
-		return site.Script != "" || site.ClearCookies || len(site.Cookies) != 0
+		return entry.config.UsesCookies()
 	})
 	allocatorOptions := append(profileOptions(siteStageProfile, indexed, backend),
 		chromedp.Flag("disable-extensions", true),
@@ -236,12 +238,7 @@ func EvaluateSitesCommand(ctx context.Context, prefix []string, root string, ent
 	for _, entry := range entries {
 		config := entry.config
 		documentURL.Store(config.Origin + "/")
-		const defaultSiteTimeout = 180 * time.Second
-		timeout := defaultSiteTimeout
-		if config.TimeoutSeconds > 0 {
-			timeout = time.Duration(config.TimeoutSeconds) * time.Second
-		}
-		operationCtx, cancel := context.WithTimeout(browserCtx, timeout)
+		operationCtx, cancel := context.WithTimeout(browserCtx, entry.Timeout())
 		err := evaluateSite(operationCtx, entry)
 		cancel()
 		if err != nil {
@@ -334,10 +331,7 @@ func applySiteCookies(ctx context.Context, config sites.Site) error {
 	}
 	for _, cookie := range config.Cookies {
 		domain := siteCookieDomain(origin.Hostname(), cookie.Domain)
-		path := cookie.Path
-		if path == "" {
-			path = "/"
-		}
+		path := cmp.Or(cookie.Path, "/")
 		if cookie.Remove {
 			if err := deleteSiteCookie(ctx, cookie.Name, domain, path); err != nil {
 				return err

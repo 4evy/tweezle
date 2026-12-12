@@ -43,13 +43,13 @@ var siteLocalStoragePaths = []string{
 func siteStoragePaths(configs []sites.Site) []string {
 	var cookies, local, quota []string
 	for _, config := range configs {
-		if config.Script != "" || config.ClearCookies || len(config.Cookies) > 0 {
+		if config.UsesCookies() {
 			cookies = siteCookieStoragePaths
 		}
-		if config.Script != "" || config.ClearLocalStorage || len(config.LocalStorage) > 0 || len(config.LocalStorageRemove) > 0 {
+		if config.UsesLocalStorage() {
 			local = siteLocalStoragePaths
 		}
-		if config.Script != "" || len(config.IndexedDB) > 0 {
+		if config.UsesIndexedDB() {
 			quota = siteQuotaStoragePaths
 		}
 	}
@@ -120,7 +120,7 @@ func (browser Browser) applySites(ctx context.Context, options ApplyOptions, ent
 		}
 	}
 	// Bound startup and shutdown independently of each site's script deadline
-	operationCtx, cancel := context.WithTimeout(ctx, siteOperationTimeout(browser.Config.Sites))
+	operationCtx, cancel := context.WithTimeout(ctx, siteOperationTimeout(entries))
 	defer cancel()
 	command, err := browser.maintenanceCommand(operationCtx, executable, nil, []string{root}, root)
 	if err != nil {
@@ -154,17 +154,13 @@ func (browser Browser) applySites(ctx context.Context, options ApplyOptions, ent
 	})
 }
 
-func siteOperationTimeout(configs []sites.Site) time.Duration {
+func siteOperationTimeout(entries []foundation.PreparedSite) time.Duration {
 	// Allow a separate browser startup/shutdown window in addition to each
 	// site's deadline, saturating rather than overflowing for large configs
 	const browserLifecycleTimeout = 180 * time.Second
-	const defaultSiteTimeout = 180 * time.Second
 	timeout := browserLifecycleTimeout
-	for _, config := range configs {
-		siteTimeout := defaultSiteTimeout
-		if config.TimeoutSeconds > 0 {
-			siteTimeout = time.Duration(config.TimeoutSeconds) * time.Second
-		}
+	for _, entry := range entries {
+		siteTimeout := entry.Timeout()
 		if siteTimeout > time.Duration(math.MaxInt64)-timeout {
 			return time.Duration(math.MaxInt64)
 		}

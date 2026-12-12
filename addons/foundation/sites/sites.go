@@ -4,6 +4,7 @@ package sites
 
 import (
 	"bytes"
+	"cmp"
 	_ "embed"
 	"encoding/json/jsontext"
 	"errors"
@@ -47,6 +48,24 @@ type Site struct {
 	Script             string            `toml:"script" json:"-"`
 	Files              map[string]string `toml:"files" json:"-"`
 	TimeoutSeconds     int               `toml:"timeout_seconds" json:"-"`
+}
+
+// A custom script can touch any store, even without declarative settings
+func (site Site) UsesCookies() bool {
+	return site.Script != "" || site.ClearCookies || len(site.Cookies) > 0
+}
+
+func (site Site) UsesLocalStorage() bool {
+	return site.Script != "" || site.ClearLocalStorage || len(site.LocalStorage) > 0 || len(site.LocalStorageRemove) > 0
+}
+
+func (site Site) UsesIndexedDB() bool {
+	return site.Script != "" || len(site.IndexedDB) > 0
+}
+
+// Timeout applies the engine default when the site omits its deadline
+func (site Site) Timeout(fallback time.Duration) time.Duration {
+	return cmp.Or(time.Duration(site.TimeoutSeconds)*time.Second, fallback)
 }
 
 type Cookie struct {
@@ -214,19 +233,18 @@ func (site Site) validate() error {
 	}
 	cookies := map[cookieKey]bool{}
 	for i, cookie := range site.Cookies {
-		domain, path := strings.TrimPrefix(cookie.Domain, "."), cookie.Path
+		domain := strings.TrimPrefix(cookie.Domain, ".")
 		if err := validateCookie(scheme, host, hostIP, cookie, domain); err != nil {
 			errs = append(errs, fmt.Errorf("cookies[%d]: %w", i, err))
 			continue
 		}
 		hostOnly := domain == "" || hostIP
-		if domain == "" {
-			domain = host
+		key := cookieKey{
+			domain:   cmp.Or(domain, host),
+			path:     cmp.Or(cookie.Path, "/"),
+			name:     cookie.Name,
+			hostOnly: hostOnly,
 		}
-		if path == "" {
-			path = "/"
-		}
-		key := cookieKey{domain: domain, path: path, name: cookie.Name, hostOnly: hostOnly}
 		if cookies[key] {
 			errs = append(errs, fmt.Errorf("duplicate cookie %q", cookie.Name))
 		}
