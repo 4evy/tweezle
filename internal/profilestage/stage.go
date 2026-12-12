@@ -20,6 +20,7 @@ import (
 type Stage struct {
 	profile     string
 	root        *os.Root
+	reservation *os.File
 	temporary   string
 	directory   string
 	paths       []string
@@ -65,12 +66,17 @@ func newStage(profile string, paths []string, directory string, directories bool
 	if err != nil {
 		return nil, err
 	}
-	root, err := os.OpenRoot(resolved)
+	reservation, err := fileutil.LockDirectory(resolved)
 	if err != nil {
 		return nil, err
 	}
+	root, err := os.OpenRoot(resolved)
+	if err != nil {
+		_ = reservation.Close()
+		return nil, err
+	}
 	stage := &Stage{
-		profile: profile, root: root, directory: directory,
+		profile: profile, root: root, directory: directory, reservation: reservation,
 		paths: slices.Clone(paths), before: make([][32]byte, len(paths)),
 		directories: directories,
 	}
@@ -120,6 +126,7 @@ func (stage *Stage) Remove() {
 		_ = stage.root.RemoveAll(stage.temporary)
 	}
 	_ = stage.root.Close()
+	_ = stage.reservation.Close()
 }
 
 func checkParents(root *os.Root, relative string) error {
@@ -318,6 +325,11 @@ func (stage *Stage) Commit(check func() error) error {
 	for i, relative := range stage.paths {
 		if !changed[i] {
 			continue
+		}
+		if len(replacements) > 0 {
+			if err := check(); err != nil {
+				return rollback(err)
+			}
 		}
 		if err := stage.root.MkdirAll(filepath.Dir(relative), fileutil.PrivateDirPerm); err != nil {
 			return rollback(err)

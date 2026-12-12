@@ -10,6 +10,7 @@ import (
 
 	foundation "github.com/4evy/tweezle/addons/foundation/chrome"
 	"github.com/4evy/tweezle/addons/foundation/chrome/extensions"
+	extensionstorage "github.com/4evy/tweezle/addons/foundation/chrome/storage"
 	"github.com/4evy/tweezle/internal/chromiumflags"
 	fileutil "github.com/4evy/tweezle/internal/file"
 	launcherpkg "github.com/4evy/tweezle/launcher"
@@ -92,6 +93,15 @@ func (browser Browser) Install(
 	}
 	if options.ApplySettings && options.ProfileDir != "" {
 		if err := browser.ensureProfileNotRunning(options.ProfileDir); err != nil {
+			return err
+		}
+		settings := ApplyOptions{
+			ProfileDir:     options.ProfileDir,
+			Settings:       slices.Concat(browser.ExtensionSettings, options.Settings),
+			SettingsSource: options.SettingsSource,
+			Input:          options.Input,
+		}
+		if err := extensionstorage.ValidateApply(ctx, settings.storageOptions()); err != nil {
 			return err
 		}
 		options.preparedSites, err = foundation.PrepareSites(browser.Config.Sites)

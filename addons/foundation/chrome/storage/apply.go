@@ -6,9 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 
+	chromium "github.com/4evy/tweezle/addons/foundation/chrome"
 	"github.com/4evy/tweezle/addons/foundation/chrome/extensions"
+	"github.com/4evy/tweezle/internal/profilestage"
 	"github.com/syndtr/goleveldb/leveldb"
 )
 
@@ -20,33 +24,112 @@ import (
 // may overwrite these bytes.
 // Source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/chrome/browser/extensions/api/storage/syncable_settings_storage.cc#189
 func Apply(ctx context.Context, options ApplyOptions) error {
+	return ApplyWithRuntime(ctx, options, chromium.EnsureProfileNotRunning, nil)
+}
+
+// Runtime edits one extension in an isolated copy of the pending settings
+type Runtime struct {
+	ID  string
+	Run func(profile string) error
+}
+
+// ValidateApply checks settings and their input bindings without opening a profile
+func ValidateApply(ctx context.Context, options ApplyOptions) error {
+	_, err := preparePlans(ctx, options)
+	return err
+}
+
+func preparePlans(ctx context.Context, options ApplyOptions) ([]extensionStoragePlan, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if options.ProfileDir == "" {
-		return errors.New("profile directory is required")
+		return nil, errors.New("profile directory is required")
 	}
 	if err := extensions.ValidateIDAliases(options.ExtensionIDAliases); err != nil {
-		return err
+		return nil, err
 	}
 	sources, err := loadSettingsSources(options.SettingsSource, options.Settings)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	parsed, err := parseSettingsSources(sources)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	plans, err := buildExtensionStoragePlans(ctx, parsed, options)
+	return buildExtensionStoragePlans(ctx, parsed, options)
+}
+
+// ApplyWithRuntime publishes all local, sync and runtime changes together
+// Each script sees earlier mutations, but a failed script discards the batch
+func ApplyWithRuntime(ctx context.Context, options ApplyOptions, checkProfile func(string) error, runtimes []Runtime) error {
+	plans, err := preparePlans(ctx, options)
 	if err != nil {
 		return err
+	}
+	check := func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if checkProfile == nil {
+			return errors.New("profile lock check is required")
+		}
+		return checkProfile(options.ProfileDir)
+	}
+	if err := check(); err != nil {
+		return err
+	}
+	var paths []string
+	for _, plan := range plans {
+		area, err := plan.Area.directory()
+		if err != nil {
+			return err
+		}
+		paths = append(paths, filepath.Join(area, plan.ID))
+	}
+	for _, runtime := range runtimes {
+		if !extensions.ValidExtensionID(runtime.ID) || runtime.Run == nil {
+			return fmt.Errorf("invalid extension runtime for %q", runtime.ID)
+		}
+		paths = append(paths, chromium.ExtensionStoragePaths(runtime.ID)...)
+	}
+	if len(paths) == 0 {
+		return nil
+	}
+	slices.Sort(paths)
+	paths = slices.Compact(paths)
+	stage, err := profilestage.NewDirectoryStores(options.ProfileDir, paths, "Default")
+	if err != nil {
+		return err
+	}
+	defer stage.Remove()
+	// Opening a copy alone would bypass locks held on the real stores
+	for _, path := range paths {
+		lock, err := reserveExistingStore(filepath.Join(options.ProfileDir, path))
+		if err != nil {
+			return fmt.Errorf("lock storage %s: %w", path, err)
+		}
+		if lock != nil {
+			defer func() { _ = lock.Close() }()
+		}
 	}
 	for _, plan := range plans {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := applyExtensionStoragePlan(options.ProfileDir, plan); err != nil {
+		if err := applyExtensionStoragePlan(stage.Directory(), plan); err != nil {
 			return err
 		}
 	}
-	return nil
+	for _, runtime := range runtimes {
+		if err := check(); err != nil {
+			return err
+		}
+		if err := runtime.Run(stage.Directory()); err != nil {
+			return err
+		}
+	}
+	return stage.Commit(check)
 }
 
 func buildExtensionStoragePlans(
@@ -166,20 +249,36 @@ func applyExtensionStoragePlan(profileDir string, plan extensionStoragePlan) err
 	if err != nil {
 		return err
 	}
-	return withStorage(profileDir, area, plan.ID, func(database *leveldb.DB) error {
-		state, err := readExtensionStorageState(database)
-		if err != nil {
-			return fmt.Errorf("read %s/%s: %w", area, plan.ID, err)
-		}
-		original := maps.Clone(state)
-		if err := applyStorageMutations(state, area, plan); err != nil {
+	path := filepath.Join(profileDir, area, plan.ID)
+	entries, err := os.ReadDir(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	original := map[string][]byte{}
+	if len(entries) > 0 {
+		// Read first so a no-op never rotates logs or rewrites the manifest
+		err := withExistingStorage(profileDir, area, plan.ID, func(database *leveldb.DB) error {
+			var err error
+			original, err = readExtensionStorageState(database)
 			return err
+		})
+		if err != nil {
+			return fmt.Errorf("read existing %s/%s: %w", area, plan.ID, err)
 		}
-		if plan.Area == AreaSync {
-			if err := validateSyncStorageState(state); err != nil {
-				return fmt.Errorf("validate %s/%s: %w", area, plan.ID, err)
-			}
+	}
+	state := maps.Clone(original)
+	if err := applyStorageMutations(state, area, plan); err != nil {
+		return err
+	}
+	if plan.Area == AreaSync {
+		if err := validateSyncStorageState(state); err != nil {
+			return fmt.Errorf("validate %s/%s: %w", area, plan.ID, err)
 		}
+	}
+	if maps.EqualFunc(original, state, bytes.Equal) {
+		return nil
+	}
+	return withStorage(profileDir, area, plan.ID, func(database *leveldb.DB) error {
 		return writeExtensionStorageState(database, original, state)
 	})
 }

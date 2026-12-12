@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	chromium "github.com/4evy/tweezle/addons/foundation/chrome"
 	"github.com/4evy/tweezle/addons/foundation/chrome/extensions"
 	"github.com/syndtr/goleveldb/leveldb"
 )
@@ -14,6 +15,12 @@ import (
 func ReadLocalValues(profile, id string, keys ...string) (map[string]jsontext.Value, error) {
 	if !extensions.ValidExtensionID(id) {
 		return nil, fmt.Errorf("invalid extension ID %q", id)
+	}
+	if profile == "" {
+		return nil, errors.New("profile directory is required")
+	}
+	if err := chromium.EnsureProfileNotRunning(profile); err != nil {
+		return nil, err
 	}
 	values := make(map[string]jsontext.Value, len(keys))
 	err := withExistingStorage(profile, localExtensionSettingsDir, id, func(db *leveldb.DB) error {

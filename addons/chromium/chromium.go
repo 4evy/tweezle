@@ -11,6 +11,7 @@ import (
 	foundation "github.com/4evy/tweezle/addons/foundation/chrome"
 	"github.com/4evy/tweezle/addons/foundation/chrome/extensions"
 	"github.com/4evy/tweezle/addons/foundation/chrome/profile"
+	extensionstorage "github.com/4evy/tweezle/addons/foundation/chrome/storage"
 	"github.com/4evy/tweezle/addons/foundation/chrome/ublock"
 	"github.com/4evy/tweezle/launcher"
 )
@@ -195,14 +196,7 @@ func (browser Browser) applyPreparedProfileSettings(ctx context.Context, options
 	if err := (profile.CookiePolicy{Allow: options.Input.CookieAllowlist}).Validate(); err != nil {
 		return err
 	}
-	err := browser.ApplyExtensionSettings(ctx, options)
-	if err != nil {
-		if isStorageTemporarilyUnavailable(err) {
-			return fmt.Errorf(
-				"extension storage is temporarily unavailable; close the browser and retry: %w",
-				err,
-			)
-		}
+	if err := browser.ApplyExtensionSettings(ctx, options); err != nil {
 		return err
 	}
 	if options.Input.CookieAllowlist != nil {
@@ -220,6 +214,12 @@ func (browser Browser) applyPreparedProfileSettings(ctx context.Context, options
 		return err
 	}
 	for _, patchSet := range browser.browserDataPatchSets() {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := browser.ensureProfileNotRunning(options.ProfileDir); err != nil {
+			return err
+		}
 		if err := patchSet.run(options.ProfileDir); err != nil {
 			return err
 		}
@@ -233,6 +233,9 @@ func (browser Browser) ApplyExtensionSettings(
 ) error {
 	if options.ProfileDir == "" {
 		return errors.New(profileDirectoryRequiredMessage)
+	}
+	if err := browser.ensureProfileNotRunning(options.ProfileDir); err != nil {
+		return err
 	}
 	if err := browser.checkUBlockCapability(ctx, options.BrowserExecutable); err != nil {
 		return err
@@ -250,10 +253,20 @@ func (browser Browser) ApplyExtensionSettings(
 		browser.ExtensionSettings,
 		options.Settings,
 	)
-	if err := applyExtensionSettings(ctx, options, browser.ensureProfileNotRunning); err != nil {
+	if len(options.Settings)+len(options.SettingsSource)+len(browser.ExtensionRuntime) > 0 {
+		if err := browser.resolveInstalledAliases(options); err != nil {
+			return err
+		}
+	}
+	runtimes, err := browser.prepareExtensionRuntime(ctx, options)
+	if err != nil {
 		return err
 	}
-	return browser.applyExtensionRuntime(ctx, options)
+	err = extensionstorage.ApplyWithRuntime(ctx, options.storageOptions(), browser.ensureProfileNotRunning, runtimes)
+	if isStorageTemporarilyUnavailable(err) {
+		return fmt.Errorf("extension storage is temporarily unavailable; close the browser and retry: %w", err)
+	}
+	return err
 }
 
 func (browser Browser) extensionInstallExclusions() map[string]bool {

@@ -54,9 +54,6 @@ func decodeStorageValue(raw []byte, encoding Encoding) (any, error) {
 	} else if encoding != EncodingJSON {
 		return nil, fmt.Errorf("unsupported encoding %q", encoding)
 	}
-	if len(raw) == 0 {
-		return nil, nil
-	}
 	return jsonutil.Default.Decode[any](bytes.NewReader(raw))
 }
 
@@ -137,7 +134,7 @@ func withStorageMode(profileDir, area, extensionID string, readOnly bool, operat
 	// Source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/extensions/browser/api/storage/value_store_util.cc#26
 	path := filepath.Join(profileDir, area, extensionID)
 	if !readOnly {
-		if err := os.MkdirAll(path, fileutil.DefaultDirPerm); err != nil {
+		if err := os.MkdirAll(path, fileutil.PrivateDirPerm); err != nil {
 			return fmt.Errorf("create storage directory %s: %w", path, err)
 		}
 	}
@@ -155,14 +152,14 @@ func withStorageMode(profileDir, area, extensionID string, readOnly bool, operat
 		return fmt.Errorf("lock storage %s: %w", path, storage.ErrLocked)
 	}
 	defer openDatabases.Delete(key)
-	lock, err := lockChromiumLevelDB(path, readOnly)
+	lock, err := lockChromiumLevelDB(path, readOnly, false)
 	if err != nil {
 		return fmt.Errorf("lock storage %s: %w", path, err)
 	}
 	if lock != nil {
 		defer func() { err = errors.Join(err, lock.Close()) }()
 	}
-	database, err := leveldb.OpenFile(path, &opt.Options{ReadOnly: readOnly, ErrorIfMissing: readOnly})
+	database, err := leveldb.OpenFile(path, &opt.Options{ReadOnly: readOnly, ErrorIfMissing: readOnly, Strict: opt.StrictAll})
 	if err != nil {
 		return fmt.Errorf("open storage %s: %w", path, err)
 	}
@@ -170,7 +167,15 @@ func withStorageMode(profileDir, area, extensionID string, readOnly bool, operat
 	return operation(database)
 }
 
-func lockChromiumLevelDB(path string, readOnly bool) (*os.File, error) {
+func reserveExistingStore(path string) (*os.File, error) {
+	lock, err := lockChromiumLevelDB(path, true, true)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return lock, err
+}
+
+func lockChromiumLevelDB(path string, readOnly, reserve bool) (*os.File, error) {
 	// Linux keeps flock and fcntl locks separate. Hold both until goleveldb
 	// has closed all files and stopped its background work
 	flags := os.O_RDWR | syscall.O_NOFOLLOW | syscall.O_NONBLOCK
@@ -187,7 +192,7 @@ func lockChromiumLevelDB(path string, readOnly bool) (*os.File, error) {
 	}
 	// Darwin coordinates both lock types, so goleveldb's flock is sufficient.
 	// Taking an extra record lock there would make goleveldb block itself
-	if levelDBRecordLockCommand == -1 {
+	if levelDBRecordLockCommand == -1 && !reserve {
 		return nil, nil
 	}
 	lock, err := os.OpenFile(name, flags, fileutil.DefaultFilePerm)
@@ -200,13 +205,16 @@ func lockChromiumLevelDB(path string, readOnly bool) (*os.File, error) {
 	if err == nil && !validLockFile(info) {
 		err = errors.New("LevelDB LOCK must be a regular file without hard links")
 	}
-	if err == nil {
+	if err == nil && levelDBRecordLockCommand != -1 {
 		err = syscall.FcntlFlock(lock.Fd(), levelDBRecordLockCommand, &syscall.Flock_t{
 			Type: syscall.F_WRLCK, Whence: 0,
 		})
 		if errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EAGAIN) {
 			err = errors.Join(storage.ErrLocked, err)
 		}
+	}
+	if err == nil && reserve {
+		err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 	}
 	if err != nil {
 		return nil, errors.Join(err, lock.Close())

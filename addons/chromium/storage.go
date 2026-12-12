@@ -49,14 +49,11 @@ const (
 )
 
 func ApplyExtensionSettings(ctx context.Context, options ApplyOptions) error {
-	return applyExtensionSettings(ctx, options, EnsureProfileNotRunning)
+	return extensionstorage.Apply(ctx, options.storageOptions())
 }
 
-func applyExtensionSettings(ctx context.Context, options ApplyOptions, checkProfile func(string) error) error {
-	if err := checkProfile(options.ProfileDir); err != nil {
-		return err
-	}
-	return extensionstorage.Apply(ctx, extensionstorage.ApplyOptions{
+func (options ApplyOptions) storageOptions() extensionstorage.ApplyOptions {
+	return extensionstorage.ApplyOptions{
 		ProfileDir:         options.ProfileDir,
 		Settings:           options.Settings,
 		SettingsSource:     options.SettingsSource,
@@ -64,7 +61,7 @@ func applyExtensionSettings(ctx context.Context, options ApplyOptions, checkProf
 		Input: extensionstorage.Input{
 			ExtensionValues: options.Input.ExtensionValues,
 		},
-	})
+	}
 }
 
 func ValidateExtensionSettingsFiles(paths []string) error {

@@ -53,19 +53,24 @@ type extensionStorageStage struct {
 	paths   []string
 }
 
+// ExtensionStoragePaths lists only the persistent stores for this extension
+func ExtensionStoragePaths(id string) []string {
+	levelDB, blob, sqlite := extensionIndexedDBPaths(id)
+	return []string{
+		filepath.Join("Local Extension Settings", id),
+		filepath.Join("Sync Extension Settings", id),
+		levelDB, blob, sqlite,
+	}
+}
+
 func stageExtensionStorage(profile, id string) (*extensionStorageStage, error) {
 	if !extensions.ValidExtensionID(id) {
 		return nil, fmt.Errorf("invalid extension ID %q", id)
 	}
-	levelDB, blob, sqlite := extensionIndexedDBPaths(id)
-	stage := &extensionStorageStage{
-		profile: profile,
-		paths: []string{
-			filepath.Join("Local Extension Settings", id),
-			filepath.Join("Sync Extension Settings", id),
-			levelDB, blob, sqlite,
-		},
+	if err := EnsureProfileNotRunning(profile); err != nil {
+		return nil, err
 	}
+	stage := &extensionStorageStage{profile: profile, paths: ExtensionStoragePaths(id)}
 	snapshot, err := profilestage.NewDirectoryStores(profile, stage.paths, extensionStageProfile)
 	if err != nil {
 		return nil, err

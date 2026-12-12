@@ -15,6 +15,7 @@ import (
 
 	foundation "github.com/4evy/tweezle/addons/foundation/chrome"
 	"github.com/4evy/tweezle/addons/foundation/chrome/extensions"
+	extensionstorage "github.com/4evy/tweezle/addons/foundation/chrome/storage"
 	jsonutil "github.com/4evy/tweezle/internal/json"
 	xdgdirs "github.com/4evy/tweezle/internal/xdg"
 )
@@ -106,21 +107,34 @@ func (config ExtensionRuntimeConfig) load() (string, map[string]any, error) {
 	return string(script), files, nil
 }
 
-func (browser Browser) applyExtensionRuntime(ctx context.Context, options ApplyOptions) error {
-	if len(browser.ExtensionRuntime) == 0 {
-		return nil
+func (browser Browser) extensionRoot(options ApplyOptions) string {
+	if options.ExtensionRoot != "" {
+		return options.ExtensionRoot
 	}
-	if browser.supportsLoadExtension != nil && !*browser.supportsLoadExtension {
-		for _, config := range browser.ExtensionRuntime {
-			if !config.builtin {
-				return errors.New(unsupportedExtensionRuntimeMessage)
-			}
+	return filepath.Join(xdgdirs.Current().DataHome, "tweezle", browser.Config.ExecutableName)
+}
+
+// Profile-only operations have no install result. Resolve the same manifest
+// or path identity used when the launcher was generated
+func (browser Browser) resolveInstalledAliases(options ApplyOptions) error {
+	root := browser.extensionRoot(options)
+	for _, id := range browser.Extensions.LoadedIDs(browser.extensionInstallExclusions()) {
+		if options.ExtensionIDAliases[id] != "" {
+			continue
 		}
+		directory := filepath.Join(root, "extensions", "unpacked", id)
+		installed, err := extensions.UnpackedManifestID(directory)
+		if err != nil {
+			return fmt.Errorf("resolve unpacked extension %s for settings: %w", id, err)
+		}
+		options.ExtensionIDAliases[id] = installed
 	}
-	root := options.ExtensionRoot
-	if root == "" {
-		root = filepath.Join(xdgdirs.Current().DataHome, "tweezle", browser.Config.ExecutableName)
-	}
+	return nil
+}
+
+func (browser Browser) prepareExtensionRuntime(ctx context.Context, options ApplyOptions) ([]extensionstorage.Runtime, error) {
+	var runtimes []extensionstorage.Runtime
+	root := browser.extensionRoot(options)
 	executable := options.BrowserExecutable
 	if executable == "" {
 		if runtime.GOOS == "darwin" {
@@ -130,6 +144,9 @@ func (browser Browser) applyExtensionRuntime(ctx context.Context, options ApplyO
 		}
 	}
 	for _, config := range browser.ExtensionRuntime {
+		if browser.supportsLoadExtension != nil && !*browser.supportsLoadExtension && !config.builtin {
+			return nil, errors.New(unsupportedExtensionRuntimeMessage)
+		}
 		id := config.ID
 		if alias := options.ExtensionIDAliases[id]; alias != "" {
 			id = alias
@@ -141,26 +158,28 @@ func (browser Browser) applyExtensionRuntime(ctx context.Context, options ApplyO
 		if config.native && !config.builtin {
 			installedID, err := extensions.UnpackedManifestID(directory)
 			if err != nil {
-				return fmt.Errorf("find uBlock Origin extension tree: %w; use install = true or set extension_dir for an existing installation", err)
+				return nil, fmt.Errorf("find uBlock Origin extension tree: %w; use install = true or set extension_dir for an existing installation", err)
 			}
 			if id == config.ID && !config.nativeIDExplicit {
 				id = installedID
 			} else if id != installedID {
-				return fmt.Errorf("uBlock Origin extension tree has ID %s, but configured target is %s", installedID, id)
+				return nil, fmt.Errorf("uBlock Origin extension tree has ID %s, but configured target is %s", installedID, id)
 			}
 		}
-		timeout := 180 * time.Second
-		if config.TimeoutSeconds > 0 {
-			timeout = time.Duration(config.TimeoutSeconds) * time.Second
-		}
-		operationCtx, cancel := context.WithTimeout(ctx, timeout)
-		err := browser.runExtensionRuntime(operationCtx, executable, directory, id, options.ProfileDir, config, options.Input)
-		cancel()
-		if err != nil {
-			return fmt.Errorf("configure extension %s with %s: %w", id, config.Script, err)
-		}
+		runtimes = append(runtimes, extensionstorage.Runtime{ID: id, Run: func(profile string) error {
+			timeout := 180 * time.Second
+			if config.TimeoutSeconds > 0 {
+				timeout = time.Duration(config.TimeoutSeconds) * time.Second
+			}
+			operationCtx, cancel := context.WithTimeout(ctx, timeout)
+			defer cancel()
+			if err := browser.runExtensionRuntime(operationCtx, executable, directory, id, profile, config, options.Input); err != nil {
+				return fmt.Errorf("configure extension %s with %s: %w", id, config.Script, err)
+			}
+			return nil
+		}})
 	}
-	return nil
+	return runtimes, nil
 }
 
 func (browser Browser) runExtensionRuntime(ctx context.Context, executable, directory, id, profile string, config ExtensionRuntimeConfig, input ApplyInput) error {
@@ -195,10 +214,17 @@ func (browser Browser) runExtensionRuntime(ctx context.Context, executable, dire
 		}
 	}
 	pageURL := "chrome-extension://" + id + "/" + config.Page
-	page, _ := url.Parse(config.Page)
+	page, err := url.Parse(config.Page)
+	if err != nil {
+		return err
+	}
 	if !config.builtin {
-		if _, err := os.Stat(filepath.Join(directory, filepath.FromSlash(page.Path))); err != nil {
+		info, err := os.Stat(filepath.Join(directory, filepath.FromSlash(page.Path)))
+		if err != nil {
 			return fmt.Errorf("find extension page: %w", err)
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("extension page is not a regular file: %s", page.Path)
 		}
 	}
 	stage, err := foundation.StageExtensionStorage(profile, id)
