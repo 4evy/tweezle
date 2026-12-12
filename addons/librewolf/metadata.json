@@ -1,7 +1,15 @@
 {
   "repository": "https://codeberg.org/librewolf/source",
-  "revision": "ad183cd8b3c665e988a4eff9b4a15ff3c0a2f389",
+  "revision": "54e3fe827a1b01c68f37ea01b1cc943a113f4d55",
   "preferences": {
+    "app.backgroundNotifications.helper.available": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "app.backgroundNotifications.helper.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "app.normandy.api_url": {
       "type": "string",
       "source": "settings/librewolf.cfg",
@@ -20,6 +28,10 @@
       "type": "string",
       "source": "settings/librewolf.cfg"
     },
+    "app.releaseNotesURL.prompt": {
+      "type": "string",
+      "source": "settings/librewolf.cfg"
+    },
     "app.shield.optoutstudies.enabled": {
       "type": "boolean",
       "source": "settings/librewolf.cfg",
@@ -29,8 +41,28 @@
       "type": "string",
       "source": "settings/librewolf.cfg"
     },
+    "app.update.badgeWaitTime": {
+      "type": "integer",
+      "source": "settings/librewolf.cfg"
+    },
+    "app.update.checkInstallTime.days": {
+      "type": "integer",
+      "source": "settings/librewolf.cfg"
+    },
+    "app.update.disabledForTesting": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "app.update.interval": {
+      "type": "integer",
+      "source": "settings/librewolf.cfg"
+    },
     "app.update.langpack.enabled": {
       "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "app.update.promptWaitTime": {
+      "type": "integer",
       "source": "settings/librewolf.cfg"
     },
     "app.update.service.enabled": {
@@ -44,6 +76,10 @@
     },
     "app.update.url.manual": {
       "type": "string",
+      "source": "settings/librewolf.cfg"
+    },
+    "beacon.enabled": {
+      "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
     "breakpad.reportURL": {
@@ -60,14 +96,53 @@
       "source": "settings/librewolf.cfg",
       "locked": true
     },
+    "browser.ai.control.speechRecognition": {
+      "type": "string",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.cache.disk.enable": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
     "browser.cache.disk.encryption.enabled": {
       "type": "boolean",
-      "default": true,
-      "source": "settings/librewolf.cfg"
+      "source": "settings/librewolf.cfg",
+      "default": true
+    },
+    "browser.contentanalysis.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.contentanalysis.interception_point.clipboard.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.contentanalysis.interception_point.clipboard_copy.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.contentanalysis.interception_point.download.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.contentanalysis.interception_point.drag_and_drop.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.contentanalysis.interception_point.file_upload.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.contentanalysis.interception_point.print.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
     },
     "browser.contentblocking.category": {
       "type": "string",
@@ -126,6 +201,20 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.engagement.search_counts.pbm": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.fireButton.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.fireButton.enrollmentSlug": {
+      "type": "string",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
     "browser.formfill.enable": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
@@ -133,6 +222,23 @@
     "browser.helperApps.deleteTempFileOnExit": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
+    },
+    "browser.highlightToSearch.callout.seen": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.highlightToSearch.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.highlightToSearch.featureGate": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.ipProtection.upgradeNotAvailable": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
     },
     "browser.link.open_newwindow": {
       "type": "integer",
@@ -146,6 +252,10 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.menu.share_url.allow": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.ml.chat.menu": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
@@ -154,8 +264,25 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.ml.linkPreview.blockListEnabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.ml.linkPreview.supportedLocales": {
       "type": "string",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.ml.onnxNativeAvailabilityReported": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.netError.illustration.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.netError.searchCTA.enabled": {
+      "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
     "browser.newtabpage.activity-stream.asrouter.providers.cfr": {
@@ -183,6 +310,44 @@
       "source": "settings/librewolf.cfg",
       "locked": true
     },
+    "browser.newtabpage.activity-stream.discoverystream.attribution.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.discoverystream.carousel.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.discoverystream.merino-feed-experiment": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.newtabpage.activity-stream.discoverystream.promoCard.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.newtabpage.activity-stream.discoverystream.promoCard.visible": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.newtabpage.activity-stream.discoverystream.reportAds.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.newtabpage.activity-stream.discoverystream.sections.adAllowedRanks": {
+      "type": "string",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.newtabpage.activity-stream.discoverystream.sections.contextualAds.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
     "browser.newtabpage.activity-stream.discoverystream.sections.contextualAds.locale-config": {
       "type": "string",
       "source": "settings/librewolf.cfg",
@@ -197,14 +362,46 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.newtabpage.activity-stream.feeds.adsfeed": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.newtabpage.activity-stream.feeds.section.topstories": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.feeds.system.topstories": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.newtabpage.activity-stream.feeds.telemetry": {
       "type": "boolean",
       "source": "settings/librewolf.cfg",
       "locked": true
     },
+    "browser.newtabpage.activity-stream.feeds.topsites": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.newtabpage.activity-stream.feeds.weatherfeed": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.impressionId": {
+      "type": "string",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.newtabpage.activity-stream.newtabAdSize.billboard": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.newtabpage.activity-stream.newtabAdSize.leaderboard": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
     },
     "browser.newtabpage.activity-stream.section.highlights.includeDownloads": {
       "type": "boolean",
@@ -214,11 +411,42 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.newtabpage.activity-stream.showSponsored": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.showSponsoredCheckboxes": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.showSponsoredTopSites": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.newtabpage.activity-stream.showWebNotifications": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.newtabpage.activity-stream.system.showSponsored": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.newtabpage.activity-stream.telemetry": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.newtabpage.activity-stream.telemetry.privatePing.dwellTime.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.newtabpage.activity-stream.telemetry.privatePing.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.newtabpage.activity-stream.unifiedAds.adsClient.enabled": {
       "type": "boolean",
       "source": "settings/librewolf.cfg",
       "locked": true
@@ -272,7 +500,15 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.newtabpage.activity-stream.widgets.horoscopes.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.newtabpage.activity-stream.widgets.lists.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.marketGate.enabled": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
@@ -284,7 +520,83 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.newtabpage.activity-stream.widgets.privacy.showVpnMessages": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.recentSearches.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.solitaire.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.newtabpage.activity-stream.widgets.stocks.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.clocks.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.crossword.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.focusTimer.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.horoscopes.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.lists.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.pictureOfTheDay.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.privacy.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.recentSearches.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.solitaire.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.stocks.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.travel.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.weather.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.weatherForecast.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.wrexhamAFC.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.activity-stream.widgets.travel.enabled": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
@@ -296,9 +608,18 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.newtabpage.activity-stream.widgets.wrexhamAFC.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.newtabpage.ping.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
     "browser.nova.enabled": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "patches/ui-patches/settings-redesign.patch"
     },
     "browser.places.speculativeConnect.enabled": {
       "type": "boolean",
@@ -318,6 +639,42 @@
       "source": "settings/librewolf.cfg"
     },
     "browser.privatebrowsing.forceMediaMemoryCache": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.privatebrowsing.introAnimationShown": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.promo.pin.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.promo.relay.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.promo.syncPromo.bookmarks.connectdevice.dismissed": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.promo.syncPromo.bookmarks.signin.dismissed": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.promo.syncPromo.bookmarks.turnonsync.dismissed": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.promo.syncPromo.history.connectdevice.dismissed": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.promo.syncPromo.history.signin.dismissed": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.promo.syncPromo.history.turnonsync.dismissed": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
@@ -346,11 +703,11 @@
     },
     "browser.safebrowsing.blockedURIs.enabled": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "settings/librewolf.cfg"
     },
     "browser.safebrowsing.downloads.enabled": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "settings/librewolf.cfg"
     },
     "browser.safebrowsing.downloads.remote.block_potentially_unwanted": {
       "type": "boolean",
@@ -370,19 +727,19 @@
     },
     "browser.safebrowsing.malware.enabled": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "settings/librewolf.cfg"
     },
     "browser.safebrowsing.phishing.enabled": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "settings/librewolf.cfg"
     },
     "browser.safebrowsing.provider.google.gethashURL": {
       "type": "string",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "settings/librewolf.cfg"
     },
     "browser.safebrowsing.provider.google.updateURL": {
       "type": "string",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "settings/librewolf.cfg"
     },
     "browser.safebrowsing.provider.google4.dataSharingURL": {
       "type": "string",
@@ -390,11 +747,24 @@
     },
     "browser.safebrowsing.provider.google4.gethashURL": {
       "type": "string",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "settings/librewolf.cfg"
     },
     "browser.safebrowsing.provider.google4.updateURL": {
       "type": "string",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.search.configV3.featureGate": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "browser.search.separatePrivateDefault.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.search.separatePrivateDefault.featureGate": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
     },
     "browser.search.serpEventTelemetryCategorization.enabled": {
       "type": "boolean",
@@ -420,11 +790,44 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.shell.customIcon.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
     "browser.shell.displayKitImageBehindSetDefaultBrowserButton": {
       "type": "string",
       "source": "settings/librewolf.cfg"
     },
     "browser.shell.shortcutFavicons": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.smartwindow.aitab.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.smartwindow.autoTabGrouping.preloadModels": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.smartwindow.hideTopSites": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.smartwindow.location.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.smartwindow.searchTheWebAnswers": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.smartwindow.searchTheWebFast": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.smartwindow.smartformfill.enabled": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
@@ -445,11 +848,19 @@
       "source": "settings/librewolf.cfg",
       "locked": true
     },
+    "browser.tabs.firefox-view.importHistory.dismissed": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.tabs.groups.smart.enabled": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
     "browser.tabs.searchclipboardfor.middleclick": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.toolbarbuttons.introduced.sidebar-button": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
@@ -463,6 +874,14 @@
     },
     "browser.topsites.useRemoteSetting": {
       "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.translations.enable": {
+      "type": "boolean",
+      "source": "patches/ui-patches/settings-redesign.patch"
+    },
+    "browser.uiCustomization.state": {
+      "type": "string",
       "source": "settings/librewolf.cfg"
     },
     "browser.uitour.enabled": {
@@ -495,7 +914,43 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.urlbar.quicksuggest.mlEnabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.quicksuggest.online.available": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.quicksuggest.online.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.quicksuggest.settingsUi": {
+      "type": "integer",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.share-button.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.urlbar.speculativeConnect.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.sponsoredTopSites": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.addons": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.amp": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.importantDates": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
@@ -503,11 +958,67 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.urlbar.suggest.quicksuggest.all": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.quicksuggest.nonsponsored": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.quicksuggest.sponsored": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.realtimeOptIn": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.urlbar.suggest.searches": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.urlbar.suggest.sports": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.temporal": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.temporal.seasonal": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.topsites": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.trending": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.urlbar.suggest.weather": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.wikipedia": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.suggest.yelp": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.temporal.featureGate": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.trackerCount.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "browser.urlbar.trackerCountShown": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
@@ -527,6 +1038,10 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "browser.urlbar.yelp.mlEnabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "browser.urlbar.yelpRealtime.featureGate": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
@@ -535,6 +1050,10 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg",
       "locked": true
+    },
+    "browser.widgets.generated.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
     },
     "browser.xul.error_pages.expert_bad_cert": {
       "type": "boolean",
@@ -546,7 +1065,7 @@
     },
     "clipboard.autocopy": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "patches/ui-patches/settings-redesign.patch"
     },
     "datareporting.healthreport.uploadEnabled": {
       "type": "boolean",
@@ -603,6 +1122,10 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "doh-rollout.provider-list": {
+      "type": "string",
+      "source": "settings/librewolf.cfg"
+    },
     "dom.disable_window_move_resize": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
@@ -635,7 +1158,27 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "extensions.formautofill.addresses.supported": {
+      "type": "string",
+      "source": "settings/librewolf.cfg"
+    },
+    "extensions.formautofill.creditCards.cvv.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "extensions.formautofill.creditCards.cvv.supported": {
+      "type": "string",
+      "source": "settings/librewolf.cfg"
+    },
     "extensions.formautofill.creditCards.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "extensions.formautofill.passports.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "extensions.formautofill.useml": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
@@ -681,11 +1224,11 @@
     },
     "extensions.update.autoUpdateDefault": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "patches/ui-patches/settings-redesign.patch"
     },
     "extensions.update.enabled": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "patches/ui-patches/settings-redesign.patch"
     },
     "extensions.webextensions.restrictedDomains": {
       "type": "string",
@@ -695,6 +1238,10 @@
       "type": "integer",
       "source": "settings/librewolf.cfg",
       "locked": true
+    },
+    "general.useragent.compatMode.firefox": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
     },
     "geo.provider.ms-windows-location": {
       "type": "boolean",
@@ -714,7 +1261,16 @@
     },
     "identity.fxaccounts.enabled": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "settings/librewolf.cfg"
+    },
+    "identity.fxaccounts.telemetry.clientInfoPing.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "identity.fxaccounts.toolbar.appMenuSignInPromo.dismissed": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
     },
     "identity.fxaccounts.toolbar.pxiToolbarEnabled": {
       "type": "boolean",
@@ -733,7 +1289,15 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "layout.forms.reveal-password-button.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "librewolf.aboutMenu.checkVersion": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "librewolf.browser.createdShortcut": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
@@ -772,7 +1336,15 @@
     },
     "librewolf.jit.enabled-by-default": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "patches/ui-patches/settings-redesign.patch"
+    },
+    "librewolf.migration.show_doh_notification": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "librewolf.nova.tweaks": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
     },
     "librewolf.services.settings.allowedCollections": {
       "type": "string",
@@ -788,14 +1360,18 @@
     },
     "librewolf.webgl.prompt": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "patches/ui-patches/settings-redesign.patch"
     },
     "librewolf.webgl.prompt.hide": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "patches/ui-patches/settings-redesign.patch"
     },
     "media.autoplay.default": {
       "type": "integer",
+      "source": "settings/librewolf.cfg"
+    },
+    "media.eme.enabled": {
+      "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
     "media.eme.require-app-approval": {
@@ -806,7 +1382,31 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "media.gmp-manager.allowLocalSources": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "media.gmp-manager.updateEnabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "media.gmp-provider.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "media.gmp-widevinecdm.allow-chromium-update": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "media.gmp-widevinecdm.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "media.gmp-widevinecdm.force-chromium-beta": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "media.gmp-widevinecdm.force-chromium-update": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
@@ -826,9 +1426,13 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "media.webspeech.recognition.enable": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "middlemouse.paste": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "patches/ui-patches/settings-redesign.patch"
     },
     "network.IDN_show_punycode": {
       "type": "boolean",
@@ -856,7 +1460,7 @@
     },
     "network.dns.disableIPv6": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "patches/ui-patches/settings-redesign.patch"
     },
     "network.dns.disablePrefetch": {
       "type": "boolean",
@@ -892,7 +1496,7 @@
     },
     "network.http.referer.XOriginPolicy": {
       "type": "integer",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "patches/ui-patches/settings-redesign.patch"
     },
     "network.http.referer.XOriginTrimmingPolicy": {
       "type": "integer",
@@ -920,8 +1524,8 @@
     },
     "network.ssl_tokens_cache_persistence": {
       "type": "boolean",
-      "default": false,
-      "source": "settings/librewolf.cfg"
+      "source": "settings/librewolf.cfg",
+      "default": false
     },
     "network.trr.default_provider_uri": {
       "type": "string",
@@ -972,6 +1576,10 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "privacy.containers.switchDuringNavigation.enabled": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "privacy.globalprivacycontrol.enabled": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
@@ -1002,7 +1610,7 @@
     },
     "privacy.resistFingerprinting.letterboxing": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "settings/librewolf.cfg"
     },
     "privacy.sanitize.clearOnShutdown.hasMigratedToNewPrefs3": {
       "type": "boolean",
@@ -1101,6 +1709,10 @@
       "type": "boolean",
       "source": "settings/librewolf.cfg"
     },
+    "security.tls.enable_mldsa": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "security.tls.enable_mlkem1024": {
       "type": "boolean",
       "source": "settings/librewolf.cfg"
@@ -1113,8 +1725,16 @@
       "type": "string",
       "source": "settings/librewolf.cfg"
     },
+    "sidebar.verticalTabs.dragToPinPromo.dismissed": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
     "signon.autofillForms": {
       "type": "boolean",
+      "source": "settings/librewolf.cfg"
+    },
+    "signon.firefoxRelay.feature": {
+      "type": "string",
       "source": "settings/librewolf.cfg"
     },
     "signon.formlessCapture.enabled": {
@@ -1138,6 +1758,11 @@
       "type": "string",
       "source": "settings/librewolf.cfg"
     },
+    "telemetry.fog.enable_store_submitted_pings": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
     "termsofuse.bypassNotification": {
       "type": "boolean",
       "source": "settings/librewolf.cfg",
@@ -1145,7 +1770,12 @@
     },
     "toolkit.legacyUserProfileCustomizations.stylesheets": {
       "type": "boolean",
-      "source": "patches/pref-pane/librewolf.js"
+      "source": "patches/ui-patches/settings-redesign.patch"
+    },
+    "toolkit.profiles.newProfileSubmitted": {
+      "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
     },
     "toolkit.telemetry.archive.enabled": {
       "type": "boolean",
@@ -1158,6 +1788,11 @@
       "locked": true
     },
     "toolkit.telemetry.cachedClientID": {
+      "type": "string",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "toolkit.telemetry.cachedProfileGroupID": {
       "type": "string",
       "source": "settings/librewolf.cfg",
       "locked": true
@@ -1194,6 +1829,11 @@
     },
     "toolkit.telemetry.shutdownPingSender.enabled": {
       "type": "boolean",
+      "source": "settings/librewolf.cfg",
+      "locked": true
+    },
+    "toolkit.telemetry.site_categories": {
+      "type": "string",
       "source": "settings/librewolf.cfg",
       "locked": true
     },

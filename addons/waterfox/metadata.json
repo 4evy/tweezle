@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/BrowserWorks/waterfox",
-  "revision": "4416ccc3421edf75265e987fa8e693a2639322c4",
+  "revision": "0edc5ab60f1df9cae0f039a4c4de6e725714b1e9",
   "preferences": {
     "app.support.baseURL": {
       "type": "string",
@@ -1587,6 +1587,38 @@
     "userChrome.icon.panel_full": {
       "type": "boolean",
       "source": "waterfox/browser/components/settings/waterfoxAppearanceOptions.mjs"
+    },
+    "browser.newtabpage.activity-stream.widgets.system.weather.enabled": {
+      "type": "boolean",
+      "source": "waterfox/browser/app/profile/03-features.js"
+    },
+    "browser.search.suggest.timeout": {
+      "type": "integer",
+      "source": "waterfox/browser/app/profile/03-features.js"
+    },
+    "sidebar.main.defaultTools": {
+      "type": "string",
+      "source": "waterfox/browser/app/profile/03-features.js"
+    },
+    "sidebar.newTool.migration.feeds": {
+      "type": "string",
+      "source": "waterfox/browser/app/profile/03-features.js"
+    },
+    "waterfox.passwords.icloud.enabled": {
+      "type": "boolean",
+      "source": "waterfox/browser/app/profile/03-features.js"
+    },
+    "waterfox.passwords.icloud.idleTimeout": {
+      "type": "integer",
+      "source": "waterfox/browser/app/profile/03-features.js"
+    },
+    "waterfox.passwords.icloud.otp.enabled": {
+      "type": "boolean",
+      "source": "waterfox/browser/app/profile/03-features.js"
+    },
+    "waterfox.passwords.icloud.saveByDefault": {
+      "type": "boolean",
+      "source": "waterfox/browser/app/profile/03-features.js"
     }
   }
 }
