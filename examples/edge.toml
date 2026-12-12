@@ -67,9 +67,12 @@ vertical_tabs_allowed = true # Allows the layout; does not activate it
 # default_browser_check = false
 # feedback = false
 
-# These Copilot policies apply to Entra ID business profiles, not personal ones
+# Copilot policy support varies by account and browser version
 # Hiding the sidebar alone does not hide the toolbar icon in Edge 141 and newer
 # [browser.edge.copilot]
+# address_bar_suggestions = false
+# browser_actions = false
+# new_tab_page = false # Entra ID business profiles
 # toolbar_icon = false
 # page_context = false
 

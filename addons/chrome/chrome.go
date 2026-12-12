@@ -40,13 +40,16 @@ type Config struct {
 }
 
 type AIConfig struct {
-	Mode          string `toml:"mode"`
-	LocalModel    string `toml:"local_model"`
-	BuiltInAPIs   *bool  `toml:"built_in_apis"`
-	HelpMeWrite   string `toml:"help_me_write"`
-	HistorySearch string `toml:"history_search"`
-	CreateThemes  string `toml:"create_themes"`
-	Gemini        string `toml:"gemini"`
+	Mode        string `toml:"mode"`
+	LocalModel  string `toml:"local_model"`
+	BuiltInAPIs *bool  `toml:"built_in_apis"`
+	HelpMeWrite string `toml:"help_me_write"`
+	// Deprecated: Chrome removed AI history search in 157
+	HistorySearch     string `toml:"history_search"`
+	CreateThemes      string `toml:"create_themes"`
+	GeminiActOnWeb    string `toml:"gemini_act_on_web"`
+	GeminiFileUploads string `toml:"gemini_file_uploads"`
+	Gemini            string `toml:"gemini"`
 }
 
 func (config Config) Validate() error {

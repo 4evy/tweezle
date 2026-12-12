@@ -65,12 +65,14 @@ battery_saver = "below_threshold" # disabled | below_threshold
 
 [browser.chrome.ai]
 help_me_write = "disabled" # allowed | allowed_without_logging | disabled
-history_search = "disabled"
+# history_search = "disabled" # Chrome 128 through 156 only
 create_themes = "disabled"
 mode = "disabled" # allowed | disabled
 local_model = "disabled" # allowed | disabled
 built_in_apis = false
 # GenAiDefaultSettings is cloud-only and cannot enforce a local AI default
+# gemini_act_on_web = "disabled"
+# gemini_file_uploads = "disabled" # Chrome 159 or newer
 # gemini = "disabled" # allowed | disabled; documented for macOS, not Linux
 
 # Other official policies can be supplied by name; platform restrictions apply

@@ -43,8 +43,11 @@ type Config struct {
 }
 
 type CopilotConfig struct {
-	ToolbarIcon *bool `toml:"toolbar_icon"`
-	PageContext *bool `toml:"page_context"`
+	AddressBarSuggestions *bool `toml:"address_bar_suggestions"`
+	BrowserActions        *bool `toml:"browser_actions"`
+	NewTabPage            *bool `toml:"new_tab_page"`
+	ToolbarIcon           *bool `toml:"toolbar_icon"`
+	PageContext           *bool `toml:"page_context"`
 }
 
 func (config Config) Validate() error {

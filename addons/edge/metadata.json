@@ -1,5 +1,5 @@
 {
-  "audited_against": "Official Microsoft Learn Edge policy reference on 2026-10-09",
+  "audited_against": "Official Microsoft Learn Edge policy reference on 2026-12-12",
   "entries": {
     "signin": {
       "policy": "BrowserSignin",
@@ -180,6 +180,36 @@
       "source": "https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/copilotpagecontext",
       "supported_on": [
         "Windows: \u2265 124 macOS: \u2265 124 Android: Not supported iOS: Not supported"
+      ],
+      "account_scope": "See the policy reference for profile/account restrictions; Linux support is not listed in Microsoft version tables.",
+      "type": "bool"
+    },
+    "copilot.address_bar_suggestions": {
+      "policy": "CopilotAddressBarSuggestionsEnabled",
+      "description": "Show Copilot chat suggestions in the address bar.",
+      "source": "https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/copilotaddressbarsuggestionsenabled",
+      "supported_on": [
+        "Windows: \u2265 149 macOS: \u2265 149 Android: Not supported iOS: Not supported"
+      ],
+      "account_scope": "See the policy reference for profile/account restrictions; Linux support is not listed in Microsoft version tables.",
+      "type": "bool"
+    },
+    "copilot.browser_actions": {
+      "policy": "CopilotCoworkToolActionsEnabled",
+      "description": "Allow Copilot to take browsing actions on behalf of the user.",
+      "source": "https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/copilotcoworktoolactionsenabled",
+      "supported_on": [
+        "Windows: \u2265 152 macOS: \u2265 152 Android: Not supported iOS: Not supported"
+      ],
+      "account_scope": "See the policy reference for profile/account restrictions; Linux support is not listed in Microsoft version tables.",
+      "type": "bool"
+    },
+    "copilot.new_tab_page": {
+      "policy": "CopilotNewTabPageEnabled",
+      "description": "Enable the Copilot new tab page for Entra ID business profiles.",
+      "source": "https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/copilotnewtabpageenabled",
+      "supported_on": [
+        "Windows: \u2265 148 macOS: \u2265 148 Android: \u2265 148 iOS: \u2265 148"
       ],
       "account_scope": "See the policy reference for profile/account restrictions; Linux support is not listed in Microsoft version tables.",
       "type": "bool"
