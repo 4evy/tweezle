@@ -42,7 +42,7 @@ func patchObject(object, patch map[string]any) error {
 }
 
 // Zen's shortcut categories pair native <key> IDs with their label IDs
-// https://github.com/zen-browser/desktop/blob/1.24.3b/src/zen/kbs/ZenKeyboardShortcuts.sys.mjs#L44-L90
+// https://redirect.github.com/zen-browser/desktop/blob/1.26b/src/zen/kbs/ZenKeyboardShortcuts.sys.mjs#L108-L157
 var shortcutIDs = map[string]string{
 	"zen-workspace-shortcut-create":              "zen-workspace-create",
 	"zen-toggle-pin-tab-shortcut":                "zen-toggle-pin-tab",
@@ -110,7 +110,7 @@ func (config Config) shortcuts(profile firefox.Profile) (firefox.ProfileFile, er
 			delete(binding, "key")
 		}
 		for name, value := range patch {
-			if name == "modifiers" && value == "" {
+			if (name == "modifiers" || name == "zen-website-conflict") && value == "" {
 				delete(binding, name)
 			} else {
 				binding[name] = value
@@ -119,7 +119,7 @@ func (config Config) shortcuts(profile firefox.Profile) (firefox.ProfileFile, er
 		key, _ := binding["key"].(string)
 		keycode, _ := binding["keycode"].(string)
 		if key == "" && keycode == "" {
-			return firefox.ProfileFile{}, fmt.Errorf("shortcut %q needs a key or keycode before setting modifiers", id)
+			return firefox.ProfileFile{}, fmt.Errorf("shortcut %q needs a key or keycode before setting modifiers or website conflicts", id)
 		}
 		object[id] = binding
 	}

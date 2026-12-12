@@ -1,7 +1,15 @@
 {
   "repository": "https://github.com/zen-browser/desktop",
-  "revision": "300f9292ddbaaebf24626b4a7451e5426a11d3d8",
+  "revision": "a9b6d24f890de22ec0ea6b547d278431a2c02ed1",
   "preferences": {
+    "browser.migrate.content-modal.import-all.enabled": {
+      "type": "boolean",
+      "source": "prefs/zen/migration.yaml"
+    },
+    "browser.migrate.dia.enabled": {
+      "type": "boolean",
+      "source": "prefs/zen/migration.yaml"
+    },
     "browser.sessionstore.max_windows_undo": {
       "type": "integer",
       "source": "prefs/zen/session-store.yaml"
@@ -82,6 +90,10 @@
       "type": "boolean",
       "source": "prefs/zen/sync.yaml"
     },
+    "services.sync.prefs.sync.zen.view.show-scroll-to-selected-tab": {
+      "type": "boolean",
+      "source": "prefs/zen/sync.yaml"
+    },
     "services.sync.prefs.sync.zen.workspaces.separate-essentials": {
       "type": "boolean",
       "source": "prefs/zen/sync.yaml"
@@ -106,6 +118,10 @@
       "type": "integer",
       "source": "prefs/zen/windows.yaml"
     },
+    "zen.boosts.custom-fonts": {
+      "type": "boolean",
+      "source": "prefs/zen/boosts.yaml"
+    },
     "zen.boosts.disable-on-anonymous-content": {
       "type": "boolean",
       "source": "prefs/zen/boosts.yaml"
@@ -122,6 +138,18 @@
       "type": "integer",
       "source": "prefs/zen/boosts.yaml"
     },
+    "zen.browser-toolbar.enabled": {
+      "type": "boolean",
+      "source": "prefs/zen/browser-toolbar.yaml"
+    },
+    "zen.browser-toolbar.full-url": {
+      "type": "boolean",
+      "source": "prefs/zen/browser-toolbar.yaml"
+    },
+    "zen.browser-toolbar.tint-from-page": {
+      "type": "boolean",
+      "source": "prefs/zen/browser-toolbar.yaml"
+    },
     "zen.containers.create-default-identities": {
       "type": "boolean",
       "default": false,
@@ -130,6 +158,14 @@
     "zen.ctrlTab.show-pending-tabs": {
       "type": "boolean",
       "source": "prefs/zen/zen.yaml"
+    },
+    "zen.developer-mode.show-callout": {
+      "type": "boolean",
+      "source": "prefs/zen/browser-toolbar.yaml"
+    },
+    "zen.developer-mode.unlocked": {
+      "type": "boolean",
+      "source": "prefs/zen/browser-toolbar.yaml"
     },
     "zen.downloads.download-animation": {
       "type": "boolean",
@@ -161,6 +197,10 @@
     },
     "zen.glance.activation-method": {
       "type": "string",
+      "source": "src/zen/common/sys/ZenUIMigration.sys.mjs"
+    },
+    "zen.glance.activation-modifiers": {
+      "type": "string",
       "source": "prefs/zen/glance.yaml"
     },
     "zen.glance.animation-duration": {
@@ -177,7 +217,7 @@
     },
     "zen.glance.enabled": {
       "type": "boolean",
-      "source": "prefs/zen/glance.yaml"
+      "source": "src/zen/common/sys/ZenUIMigration.sys.mjs"
     },
     "zen.glance.open-essential-external-links": {
       "type": "boolean",
@@ -191,8 +231,48 @@
       "type": "string",
       "source": "prefs/zen/mods.yaml"
     },
+    "zen.integrations.enabled": {
+      "type": "boolean",
+      "source": "prefs/zen/integrations.yaml"
+    },
+    "zen.integrations.gmail.enabled": {
+      "type": "boolean",
+      "source": "prefs/zen/integrations.yaml"
+    },
+    "zen.integrations.gmail.prompted": {
+      "type": "boolean",
+      "source": "prefs/zen/integrations.yaml"
+    },
+    "zen.integrations.google-calendar.enabled": {
+      "type": "boolean",
+      "source": "prefs/zen/integrations.yaml"
+    },
+    "zen.integrations.google-calendar.prompted": {
+      "type": "boolean",
+      "source": "prefs/zen/integrations.yaml"
+    },
+    "zen.integrations.hover-delay": {
+      "type": "integer",
+      "source": "prefs/zen/integrations.yaml"
+    },
+    "zen.integrations.poll-interval": {
+      "type": "integer",
+      "source": "prefs/zen/integrations.yaml"
+    },
+    "zen.keyboard.global-shortcuts.enabled": {
+      "type": "boolean",
+      "source": "prefs/zen/static.yaml"
+    },
+    "zen.keyboard.shortcuts.override-page-shortcuts": {
+      "type": "boolean",
+      "source": "prefs/zen/static.yaml"
+    },
     "zen.library.enabled": {
       "type": "boolean",
+      "source": "prefs/zen/library.yaml"
+    },
+    "zen.library.hidden-tabs": {
+      "type": "string",
       "source": "prefs/zen/library.yaml"
     },
     "zen.library.history.closed-tabs": {
@@ -211,6 +291,18 @@
       "type": "string",
       "source": "prefs/zen/library.yaml"
     },
+    "zen.little-window.float-over-fullscreen": {
+      "type": "boolean",
+      "source": "prefs/zen/little-window.yaml"
+    },
+    "zen.little-window.link-activation-method": {
+      "type": "string",
+      "source": "prefs/zen/little-window.yaml"
+    },
+    "zen.little-window.urlbar-opens-new-window": {
+      "type": "boolean",
+      "source": "prefs/zen/little-window.yaml"
+    },
     "zen.live-folders.github.skip-new-pr-ui-check": {
       "type": "boolean",
       "source": "prefs/zen/live-folders.yaml"
@@ -218,6 +310,14 @@
     "zen.mediacontrols.enabled": {
       "type": "boolean",
       "source": "prefs/zen/zen.yaml"
+    },
+    "zen.migration.bookmarks-as-pinned-folders": {
+      "type": "boolean",
+      "source": "prefs/zen/migration.yaml"
+    },
+    "zen.migration.bookmarks-as-pinned-folders.max-tabs": {
+      "type": "integer",
+      "source": "prefs/zen/migration.yaml"
     },
     "zen.mods.updated-value-observer": {
       "type": "boolean",
@@ -275,6 +375,18 @@
       "type": "boolean",
       "source": "prefs/zen/sync.yaml"
     },
+    "zen.spaces.lock.enabled": {
+      "type": "boolean",
+      "source": "prefs/zen/workspaces.yaml"
+    },
+    "zen.spaces.lock.idle-minutes": {
+      "type": "integer",
+      "source": "prefs/zen/workspaces.yaml"
+    },
+    "zen.spaces.lock.settle-delay-ms": {
+      "type": "integer",
+      "source": "prefs/zen/workspaces.yaml"
+    },
     "zen.splitView.drag-over-split-delayMC": {
       "type": "integer",
       "source": "prefs/zen/split-view.yaml"
@@ -293,6 +405,10 @@
     },
     "zen.splitView.enable-tab-drop": {
       "type": "boolean",
+      "source": "prefs/zen/split-view.yaml"
+    },
+    "zen.splitView.link-activation-method": {
+      "type": "string",
       "source": "prefs/zen/split-view.yaml"
     },
     "zen.splitView.min-resize-width": {
@@ -391,6 +507,10 @@
       "type": "boolean",
       "source": "prefs/zen/theme.yaml"
     },
+    "zen.theme.essentials-unread-dot": {
+      "type": "boolean",
+      "source": "prefs/zen/theme.yaml"
+    },
     "zen.theme.gradient.show-custom-colors": {
       "type": "boolean",
       "source": "prefs/zen/theme.yaml"
@@ -443,6 +563,10 @@
       "type": "boolean",
       "source": "prefs/zen/zen-urlbar.yaml"
     },
+    "zen.urlbar.show-pinned": {
+      "type": "boolean",
+      "source": "prefs/zen/zen-urlbar.yaml"
+    },
     "zen.urlbar.show-pip-button": {
       "type": "boolean",
       "source": "prefs/zen/zen-urlbar.yaml"
@@ -451,7 +575,15 @@
       "type": "boolean",
       "source": "prefs/zen/zen-urlbar.yaml"
     },
+    "zen.urlbar.show-sponsored": {
+      "type": "boolean",
+      "source": "prefs/zen/zen-urlbar.yaml"
+    },
     "zen.urlbar.single-toolbar-show-copy-url": {
+      "type": "boolean",
+      "source": "prefs/zen/zen-urlbar.yaml"
+    },
+    "zen.urlbar.single-toolbar-show-zoom-button": {
       "type": "boolean",
       "source": "prefs/zen/zen-urlbar.yaml"
     },
@@ -576,6 +708,10 @@
       "source": "prefs/zen/view.yaml"
     },
     "zen.view.show-newtab-button-top": {
+      "type": "boolean",
+      "source": "prefs/zen/view.yaml"
+    },
+    "zen.view.show-scroll-to-selected-tab": {
       "type": "boolean",
       "source": "prefs/zen/view.yaml"
     },

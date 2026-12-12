@@ -8,6 +8,7 @@ profile_dir = "${home}/.zen/your-profile"
 profile_dir = "${home}/Library/Application Support/zen/Profiles/your-profile"
 
 [firefox.zen.preferences]
+# "zen.glance.activation-modifiers" = "shift" # Use "none" to disable
 "zen.view.compact.enable-at-startup" = true
 "zen.view.compact.hide-toolbar" = true
 "zen.containers.create-default-identities" = true
@@ -19,6 +20,7 @@ profile_dir = "${home}/Library/Application Support/zen/Profiles/your-profile"
 [firefox.zen.shortcuts."zen-compact-mode-toggle"]
 key = "C"
 modifiers = "accel,alt"
+# zen-website-conflict = "ask" # zen | website | ask
 
 # Enable an official store Mod, pinning its manifest and store-hosted assets
 # The pin applies only to Tweezle, not to the Zen marketplace updater

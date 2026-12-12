@@ -56,6 +56,9 @@ func Metadata() settings.Catalog   { return settings.Load(embeddedMetadata) }
 func (config Config) Validate() error {
 	var errs []error
 	errs = append(errs, catalog.Validate(config.Preferences))
+	if _, current := config.Preferences[glanceModifiers]; current && (config.Preferences[glanceEnabled] != nil || config.Preferences[glanceMethod] != nil) {
+		errs = append(errs, errors.New("zen.glance.activation-modifiers conflicts with legacy Glance preferences"))
+	}
 	shortcutNames := make(map[string]string, len(config.Shortcuts))
 	for id, patch := range config.Shortcuts {
 		if id == "" {
@@ -109,11 +112,36 @@ func (config Config) Validate() error {
 	}
 	return errors.Join(errs...)
 }
+
+const (
+	glanceEnabled   = "zen.glance.enabled"
+	glanceMethod    = "zen.glance.activation-method"
+	glanceModifiers = "zen.glance.activation-modifiers"
+)
+
+// Mirror ZenUIMigration V10 for configurations written before Zen 1.26
+func migrateGlance(prefs map[string]any) {
+	enabled, hasEnabled := prefs[glanceEnabled].(bool)
+	method, hasMethod := prefs[glanceMethod].(string)
+	if !hasEnabled && !hasMethod {
+		return
+	}
+	if hasEnabled && !enabled {
+		method = "none"
+	} else if !hasMethod {
+		method = "alt"
+	}
+	prefs[glanceModifiers] = method
+	delete(prefs, glanceMethod)
+	delete(prefs, glanceEnabled)
+}
+
 func (config Config) Prepare(profile firefox.Profile) (firefox.Contribution, error) {
 	preferences, err := catalog.Values(profile, config.Preferences)
 	if err != nil {
 		return firefox.Contribution{}, err
 	}
+	migrateGlance(preferences)
 	contribution := firefox.Contribution{Preferences: preferences}
 	if len(config.Shortcuts) > 0 {
 		file, err := config.shortcuts(profile)

@@ -5,7 +5,11 @@
     "properties": {
       "key": { "type": "string", "minLength": 1 },
       "keycode": { "type": "string", "minLength": 1 },
-      "modifiers": { "type": "string" }
+      "modifiers": { "type": "string" },
+      "zen-website-conflict": {
+        "type": "string",
+        "enum": ["zen", "website", "ask", ""]
+      }
     }
   },
   "workspace": {
