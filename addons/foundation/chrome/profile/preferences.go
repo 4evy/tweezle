@@ -54,10 +54,7 @@ func (builder *Builder) Add[T any](name string, value T, configured bool) {
 		if builder.resolve != nil {
 			path = builder.resolve(name)
 		}
-		builder.values = append(builder.values, Value{
-			Path:  path,
-			Value: value,
-		})
+		builder.AddPath(path, value)
 	}
 }
 
@@ -187,11 +184,8 @@ func EnsureAcceleratorAdded(customAccelerators map[string]any, commandID, accele
 		command = map[string]any{}
 		customAccelerators[commandID] = command
 	}
-	added, ok := command[acceleratorAddedKey].([]any)
-	if !ok {
-		added = []any{}
-	}
-	if !slices.ContainsFunc(added, func(existing any) bool { return existing == accelerator }) {
+	added, _ := command[acceleratorAddedKey].([]any)
+	if !slices.Contains(added, any(accelerator)) {
 		added = append(added, accelerator)
 	}
 	command[acceleratorAddedKey] = added

@@ -15,6 +15,12 @@ func (metadata Product) PreferenceValues(
 	config any,
 ) []profile.Value {
 	values := profile.NewBuilder(nil, len(catalog))
+	metadata.AppendPreferences(&values, catalog, config)
+	return values.Values()
+}
+
+// AppendPreferences adds configured catalog values after any preset defaults
+func (metadata Product) AppendPreferences(values *profile.Builder, catalog Catalog, config any) {
 	for name, option := range reflectutil.TOMLFields(config) {
 		path, exists := catalog[name]
 		if !exists {
@@ -34,7 +40,6 @@ func (metadata Product) PreferenceValues(
 			values.AddPath(path, option.Interface())
 		}
 	}
-	return values.Values()
 }
 
 // ValidateChoices checks all enum settings against the metadata tables

@@ -9,8 +9,8 @@ import (
 
 // Remove migration inputs before writing their replacements, so Brave's
 // startup migrations cannot overwrite an explicit declarative choice
-func (config Config) clearMigratedProfilePreferences(root map[string]any) error {
-	features := config.effectiveFeatures()
+func (config resolvedPreferences) clearMigratedProfilePreferences(root map[string]any) error {
+	features := config.features
 	var paths []string
 	for name := range features.configured() {
 		paths = append(paths, metadata.Feature(name).RemoveProfile...)
@@ -34,9 +34,9 @@ func (config Config) clearMigratedProfilePreferences(root map[string]any) error 
 	return removePreferences(root, paths)
 }
 
-func (config Config) clearMigratedLocalState(root map[string]any) error {
+func (config resolvedPreferences) clearMigratedLocalState(root map[string]any) error {
 	var paths []string
-	for name := range config.effectiveFeatures().configured() {
+	for name := range config.features.configured() {
 		feature := metadata.Feature(name)
 		if feature.RemoveProfileFromLocalState {
 			for _, rule := range feature.Profile {

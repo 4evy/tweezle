@@ -268,13 +268,7 @@ func (choice Choice) validate() error {
 
 func (metadata Feature) validate() error {
 	var errs []error
-	if len(
-		metadata.Profile,
-	)+len(
-		metadata.LocalState,
-	)+len(
-		metadata.Policies,
-	) == 0 {
+	if len(metadata.Profile)+len(metadata.LocalState)+len(metadata.Policies) == 0 {
 		errs = append(
 			errs,
 			errors.New("must declare at least one preference or policy rule"),
@@ -380,22 +374,20 @@ func (value Scalar) scalar() (any, error) {
 	return value.value, nil
 }
 
-func (catalog Catalog) Path(name string) string {
-	path, exists := catalog[name]
+func mustLookup[T any](items map[string]T, kind, name string) T {
+	value, exists := items[name]
 	if !exists {
-		panic(
-			fmt.Sprintf("embedded browser metadata has no preference %q", name),
-		)
+		panic(fmt.Sprintf("embedded browser metadata has no %s %q", kind, name))
 	}
-	return path
+	return value
+}
+
+func (catalog Catalog) Path(name string) string {
+	return mustLookup(catalog, "preference", name)
 }
 
 func (metadata Product) Choice(name string) Choice {
-	choice, exists := metadata.Choices[name]
-	if !exists {
-		panic(fmt.Sprintf("embedded browser metadata has no choice %q", name))
-	}
-	return choice
+	return mustLookup(metadata.Choices, "choice", name)
 }
 
 func (metadata Product) Preset(name string) []string {
@@ -426,21 +418,14 @@ func (metadata Product) resolvePreset(name string, parents []string) ([]string, 
 }
 
 func (metadata Product) Feature(name string) Feature {
-	feature, exists := metadata.Features[name]
-	if !exists {
-		panic(fmt.Sprintf("embedded browser metadata has no feature %q", name))
-	}
-	return feature
+	return mustLookup(metadata.Features, "feature", name)
 }
 
 // Value returns a named metadata scalar as T. The method-local type parameter
 // is a Go 1.27 generic method: callers retain a concrete result type while the
 // embedded JSON remains the source of truth
 func (metadata Product) Value[T ScalarType](name string) T {
-	value, exists := metadata.Values[name]
-	if !exists {
-		panic(fmt.Sprintf("embedded browser metadata has no value %q", name))
-	}
+	value := mustLookup(metadata.Values, "value", name)
 	scalar, err := value.scalar()
 	if err != nil {
 		panic(fmt.Sprintf("embedded browser metadata value %q: %v", name, err))

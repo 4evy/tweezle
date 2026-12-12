@@ -1,6 +1,7 @@
 package brave
 
 import (
+	"cmp"
 	"errors"
 
 	"github.com/4evy/tweezle/addons/chromium"
@@ -139,13 +140,21 @@ const (
 )
 
 func (config Config) HasProfilePreferences() bool {
+	return config.resolvePreferences().HasProfilePreferences()
+}
+
+func (config resolvedPreferences) HasProfilePreferences() bool {
 	return len(config.profilePreferenceValues()) > 0 ||
-		config.effectiveFeatures()["tor"] != nil
+		config.features["tor"] != nil
 }
 
 func (config Config) HasLocalStatePreferences() bool {
+	return config.resolvePreferences().HasLocalStatePreferences()
+}
+
+func (config resolvedPreferences) HasLocalStatePreferences() bool {
 	return len(config.localStatePreferenceValues()) > 0 ||
-		config.effectiveFeatures()["ads"] != nil ||
+		config.features["ads"] != nil ||
 		config.Behavior.ShowDefaultBrowserPrompt != nil ||
 		config.DisableAnnoyances || config.Origin
 }
@@ -160,6 +169,10 @@ func (config Config) Validate() error {
 }
 
 func (config Config) PatchPreferences(preferences map[string]any) error {
+	return config.resolvePreferences().PatchPreferences(preferences)
+}
+
+func (config resolvedPreferences) PatchPreferences(preferences map[string]any) error {
 	if err := config.clearMigratedProfilePreferences(preferences); err != nil {
 		return err
 	}
@@ -171,6 +184,10 @@ func (config Config) PatchPreferences(preferences map[string]any) error {
 }
 
 func (config Config) PatchLocalState(localState map[string]any) error {
+	return config.resolvePreferences().PatchLocalState(localState)
+}
+
+func (config resolvedPreferences) PatchLocalState(localState map[string]any) error {
 	if err := config.clearMigratedLocalState(localState); err != nil {
 		return err
 	}
@@ -181,29 +198,27 @@ func (config Config) PatchLocalState(localState map[string]any) error {
 	)
 }
 
-func (config Config) profilePreferenceValues() []chromium.PreferenceValue {
+func (config resolvedPreferences) profilePreferenceValues() []chromium.PreferenceValue {
 	if config.Origin {
-		if config.Sidebar.Show == "" {
-			config.Sidebar.Show = SidebarShowNever
-		}
-		if config.Toolbar.ShowSidePanelButton == nil {
-			config.Toolbar.ShowSidePanelButton = new(false)
-		}
+		config.Sidebar.Show = cmp.Or(config.Sidebar.Show, SidebarShowNever)
+		config.Toolbar.ShowSidePanelButton = cmp.Or(config.Toolbar.ShowSidePanelButton, new(false))
 	}
-	values := config.featureProfilePreferenceValues()
+	values := config.featureProfilePreferences()
 	// Brave migrates its legacy key on startup. Keep both in sync for
 	// profiles shared across releases before applying explicit overrides
 	if mru := config.Behavior.CycleTabsByMostRecentUse; mru != nil {
-		values = append(values, chromium.PreferenceValue{Path: profile.CtrlTabMRU, Value: *mru})
+		values.AddPath(profile.CtrlTabMRU, *mru)
 	}
-	values = append(values, metadata.PreferenceValues(metadata.Profile, config)...)
-	return append(values, config.ProfileValues...)
+	metadata.AppendPreferences(&values, metadata.Profile, config.Config)
+	values.Append(config.ProfileValues...)
+	return values.Values()
 }
 
-func (config Config) localStatePreferenceValues() []chromium.PreferenceValue {
-	values := config.featureLocalStatePreferenceValues()
-	values = append(values, metadata.PreferenceValues(metadata.LocalState, config)...)
-	return append(values, config.LocalStateValues...)
+func (config resolvedPreferences) localStatePreferenceValues() []chromium.PreferenceValue {
+	values := config.featureLocalStatePreferences()
+	metadata.AppendPreferences(&values, metadata.LocalState, config.Config)
+	values.Append(config.LocalStateValues...)
+	return values.Values()
 }
 
 func (mode TabHoverMode) PreferenceValue() (int, bool) {
@@ -220,10 +235,10 @@ func (mode SidebarShowMode) PreferenceValue() (int, bool) {
 
 // Contributions supplies this browser's additions to the shared Chromium engine
 func (config Config) Contributions() chromium.Contribution {
-	supportsManifestV2 := true
-	contribution := chromium.PreferenceContributions(config)
-	contribution.SupportsManifestV2 = &supportsManifestV2
-	contribution.ManagedPolicies = config.ManagedPolicyValues()
+	preferences := config.resolvePreferences()
+	contribution := chromium.PreferenceContributions(preferences)
+	contribution.SupportsManifestV2 = new(true)
+	contribution.ManagedPolicies = preferences.ManagedPolicyValues()
 	return contribution
 }
 
