@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,7 +18,6 @@ import (
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
-	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/cdproto/storage"
 	"github.com/chromedp/chromedp"
 )
@@ -144,7 +142,6 @@ func EvaluateSitesCommand(ctx context.Context, prefix []string, root string, ent
 		}
 		indexed |= before[i]
 	}
-	var command *exec.Cmd
 	proxy, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return fmt.Errorf("reserve offline proxy: %w", err)
@@ -163,15 +160,7 @@ func EvaluateSitesCommand(ctx context.Context, prefix []string, root string, ent
 		site := entry.config
 		return site.Script != "" || site.ClearCookies || len(site.Cookies) != 0
 	})
-	allocatorOptions := append(browserCommandOptions(prefix, &command, usesCookies),
-		chromedp.UserDataDir(root),
-		chromedp.Flag("headless", "new"),
-		chromedp.Flag("profile-directory", siteStageProfile),
-		chromedp.Flag("no-first-run", true),
-		chromedp.Flag("no-default-browser-check", true),
-		chromedp.Flag("disable-background-networking", true),
-		chromedp.Flag("disable-component-update", true),
-		chromedp.Flag("disable-sync", true),
+	allocatorOptions := append(profileOptions(siteStageProfile, indexed, backend),
 		chromedp.Flag("disable-extensions", true),
 		// Preserve existing session cookies in the staged database, without
 		// copying session tabs or changing the original profile's preferences
@@ -180,19 +169,14 @@ func EvaluateSitesCommand(ctx context.Context, prefix []string, root string, ent
 		chromedp.Flag("restore-last-session", true),
 		// Fetch intercepts the synthetic document before network dispatch. The
 		// rejecting loopback proxy and resolver also block other HTTP traffic
-		chromedp.Flag("proxy-server", "http://"+proxy.Addr().String()),
+		chromedp.ProxyServer("http://"+proxy.Addr().String()),
 		chromedp.Flag("proxy-bypass-list", "<-loopback>"),
 		chromedp.Flag("host-resolver-rules", "MAP * ~NOTFOUND"),
 		chromedp.Flag("disable-quic", true),
 	)
-	allocatorOptions = append(allocatorOptions, storageFeatures(indexed, backend)...)
-	allocatorCtx, stopAllocator := chromedp.NewExecAllocator(ctx, allocatorOptions...)
-	browserCtx, stopBrowser := chromedp.NewContext(allocatorCtx)
-	defer func() {
-		stopBrowser()
-		stopAllocator()
-		killBrowserChildren(command)
-	}()
+	var browser temporaryBrowser
+	browserCtx := browser.start(ctx, prefix, root, usesCookies, allocatorOptions...)
+	defer browser.stop()
 
 	if _, err := chromedp.Call(browserCtx, network.Enable, network.EnableParams{}); err != nil {
 		return fmt.Errorf("start temporary browser: %w", err)
@@ -274,7 +258,7 @@ func EvaluateSitesCommand(ctx context.Context, prefix []string, root string, ent
 		return fmt.Errorf("intercept site traffic: %w", err)
 	}
 	// Closing, rather than canceling the allocator, flushes native databases
-	if err := closeTemporaryBrowser(ctx, browserCtx, stopAllocator, command); err != nil {
+	if err := browser.close(ctx, browserCtx); err != nil {
 		return err
 	}
 	// An older executable may ignore a feature flag. Never commit a newly
@@ -326,19 +310,7 @@ func evaluateSite(ctx context.Context, entry PreparedSite) error {
 	if err := applySiteCookies(ctx, config); err != nil {
 		return err
 	}
-	global, err := chromedp.Run(ctx, chromedp.Evaluate[*runtime.RemoteObject]("globalThis"))
-	if err != nil {
-		return err
-	}
-	await := true
-	_, err = chromedp.Run(ctx, chromedp.CallFunctionOn[chromedp.Void](
-		"async function(input) {\n"+entry.script+"\n}",
-		func(params *runtime.CallFunctionOnParams) {
-			params.ObjectID = global.ObjectID
-			params.AwaitPromise = &await
-		}, entry.input,
-	))
-	return err
+	return runScript(ctx, entry.script, entry.input)
 }
 
 func applySiteCookies(ctx context.Context, config sites.Site) error {

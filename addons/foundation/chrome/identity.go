@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"time"
 
 	"github.com/chromedp/cdproto/browser"
@@ -44,24 +43,11 @@ func readBrowserIdentityCommand(ctx context.Context, prefix func(string) ([]stri
 	if len(commandPrefix) == 0 {
 		return browserIdentity{}, fmt.Errorf("browser command is required")
 	}
-	var command *exec.Cmd
+	var probe temporaryBrowser
 	// Headless mode changes the user agent. Chromium honors no-startup-window
 	// even with the allocator's about:blank positional argument
-	options := append(browserCommandOptions(commandPrefix, &command, false),
-		chromedp.UserDataDir(profile),
-		chromedp.Flag("no-first-run", true),
-		chromedp.Flag("no-default-browser-check", true),
-		chromedp.Flag("no-startup-window", true),
-		chromedp.Flag("disable-background-networking", true),
-		chromedp.Flag("disable-component-update", true),
-	)
-	allocatorCtx, stopAllocator := chromedp.NewExecAllocator(ctx, options...)
-	browserCtx, stopBrowser := chromedp.NewContext(allocatorCtx)
-	defer func() {
-		stopBrowser()
-		stopAllocator()
-		killBrowserChildren(command)
-	}()
+	browserCtx := probe.start(ctx, commandPrefix, profile, false, chromedp.Flag("no-startup-window", true))
+	defer probe.stop()
 	version, err := chromedp.CallBrowser(browserCtx, browser.GetVersion, cdp.Empty{})
 	if err != nil {
 		return browserIdentity{}, err

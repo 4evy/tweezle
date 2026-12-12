@@ -17,16 +17,28 @@ import (
 	"github.com/chromedp/chromedp/remote"
 )
 
-func browserCommandOptions(prefix []string, command **exec.Cmd, usesCookies bool) []chromedp.ExecAllocatorOption {
+// temporaryBrowser owns the allocator and the whole launcher process group
+type temporaryBrowser struct {
+	command       *exec.Cmd
+	stopBrowser   context.CancelFunc
+	stopAllocator context.CancelFunc
+}
+
+func (browser *temporaryBrowser) start(ctx context.Context, prefix []string, root string, usesCookies bool, extra ...chromedp.ExecAllocatorOption) context.Context {
 	options := []chromedp.ExecAllocatorOption{
 		chromedp.ExecPath(prefix[0]),
+		chromedp.UserDataDir(root),
+		chromedp.Flag("no-first-run", true),
+		chromedp.Flag("no-default-browser-check", true),
+		chromedp.Flag("disable-background-networking", true),
+		chromedp.Flag("disable-component-update", true),
 		// Do not let the allocator implicitly disable sandboxing when run as root
 		chromedp.Flag("no-sandbox", false),
 		chromedp.ModifyCmdFunc(func(cmd *exec.Cmd) {
 			if len(prefix) > 1 {
 				cmd.Args = slices.Concat(prefix, cmd.Args[1:])
 			}
-			*command = cmd
+			browser.command = cmd
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 			cmd.WaitDelay = 2 * time.Second
@@ -41,25 +53,32 @@ func browserCommandOptions(prefix []string, command **exec.Cmd, usesCookies bool
 		options = append(options, remote.WebSocket,
 			chromedp.Flag("remote-debugging-address", "127.0.0.1"))
 	}
-	return options
+	allocator, stopAllocator := chromedp.NewExecAllocator(ctx, append(options, extra...)...)
+	browserCtx, stopBrowser := chromedp.NewContext(allocator)
+	browser.stopAllocator, browser.stopBrowser = stopAllocator, stopBrowser
+	return browserCtx
 }
 
-func killBrowserChildren(command *exec.Cmd) {
+func (browser *temporaryBrowser) stop() {
+	browser.stopBrowser()
+	browser.stopAllocator()
+	command := browser.command
 	// A launcher can exit while children still own staged databases
 	if command != nil && command.Process != nil {
 		_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
 	}
 }
 
-func closeTemporaryBrowser(ctx, browserCtx context.Context, stopAllocator context.CancelFunc, command *exec.Cmd) error {
+// Only a clean exit flushes native databases before the stage is committed
+func (browser *temporaryBrowser) close(ctx, browserCtx context.Context) error {
 	if err := chromedp.Cancel(browserCtx); err != nil {
 		return fmt.Errorf("close temporary browser: %w", err)
 	}
-	stopAllocator()
+	browser.stopAllocator()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if command == nil || command.ProcessState == nil || !command.ProcessState.Success() {
+	if command := browser.command; command == nil || command.ProcessState == nil || !command.ProcessState.Success() {
 		return errors.New("temporary browser did not exit cleanly")
 	}
 	return nil
@@ -74,28 +93,13 @@ func evaluateExtensionCommand(ctx context.Context, prefix []string, directory, p
 	if err != nil {
 		return err
 	}
-	var command *exec.Cmd
-	allocatorOptions := append(browserCommandOptions(prefix, &command, false),
-		chromedp.UserDataDir(profile),
-		chromedp.Flag("headless", "new"),
-		chromedp.Flag("profile-directory", extensionStageProfile),
-		chromedp.Flag("no-first-run", true),
-		chromedp.Flag("no-default-browser-check", true),
-		chromedp.Flag("disable-background-networking", true),
-		chromedp.Flag("disable-component-update", true),
-		chromedp.Flag("disable-sync", true),
-	)
-	allocatorOptions = append(allocatorOptions, storageFeatures(indexedDB, 0)...)
+	allocatorOptions := profileOptions(extensionStageProfile, indexedDB, 0)
 	if directory != "" {
 		allocatorOptions = append(allocatorOptions, chromedp.Flag("load-extension", directory), chromedp.Flag("disable-extensions-except", directory))
 	}
-	allocatorCtx, stopAllocator := chromedp.NewExecAllocator(ctx, allocatorOptions...)
-	browserCtx, stopBrowser := chromedp.NewContext(allocatorCtx)
-	defer func() {
-		stopBrowser()
-		stopAllocator()
-		killBrowserChildren(command)
-	}()
+	var browser temporaryBrowser
+	browserCtx := browser.start(ctx, prefix, profile, false, allocatorOptions...)
+	defer browser.stop()
 
 	if err := chromedp.Do(browserCtx,
 		chromedp.Navigate(pageURL),
@@ -107,23 +111,10 @@ func evaluateExtensionCommand(ctx context.Context, prefix []string, directory, p
 	); err != nil {
 		return fmt.Errorf("open extension page: %w", err)
 	}
-	global, err := chromedp.Run(browserCtx, chromedp.Evaluate[*runtime.RemoteObject]("globalThis"))
-	if err != nil {
-		return fmt.Errorf("find extension page context: %w", err)
-	}
-	await := true
-	if _, err := chromedp.Run(browserCtx, chromedp.CallFunctionOn[chromedp.Void](
-		"async function(input) {\n"+script+"\n}",
-		func(params *runtime.CallFunctionOnParams) {
-			params.ObjectID = global.ObjectID
-			params.AwaitPromise = &await
-		},
-		input,
-	)); err != nil {
+	if err := runScript(browserCtx, script, input); err != nil {
 		return fmt.Errorf("extension script failed: %w", err)
 	}
-	// A graceful close flushes databases; cancellation alone kills the browser
-	if err := closeTemporaryBrowser(ctx, browserCtx, stopAllocator, command); err != nil {
+	if err := browser.close(ctx, browserCtx); err != nil {
 		return err
 	}
 	after, err := extensionIndexedDBBackend(directoryProfile, id)
@@ -134,6 +125,29 @@ func evaluateExtensionCommand(ctx context.Context, prefix []string, directory, p
 		return errors.New("temporary browser removed or changed the extension IndexedDB backend")
 	}
 	return nil
+}
+
+func runScript(ctx context.Context, script string, input map[string]any) error {
+	global, err := chromedp.Run(ctx, chromedp.Evaluate[*runtime.RemoteObject]("globalThis"))
+	if err != nil {
+		return fmt.Errorf("find page context: %w", err)
+	}
+	return chromedp.Do(ctx, chromedp.CallFunctionOn[chromedp.Void](
+		"async function(input) {\n"+script+"\n}",
+		func(params *runtime.CallFunctionOnParams) {
+			params.ObjectID = global.ObjectID
+			params.AwaitPromise = new(true)
+		}, input,
+	))
+}
+
+func profileOptions(directory string, indexed indexedDBBackend, local localStorageBackend) []chromedp.ExecAllocatorOption {
+	options := []chromedp.ExecAllocatorOption{
+		chromedp.Flag("headless", "new"),
+		chromedp.Flag("profile-directory", directory),
+		chromedp.Flag("disable-sync", true),
+	}
+	return append(options, storageFeatures(indexed, local)...)
 }
 
 // Chromium removes the other backend when it opens an IndexedDB bucket
