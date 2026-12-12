@@ -8,6 +8,8 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"io"
+
+	"github.com/Jeffail/gabs/v2"
 )
 
 // Decoder applies a reusable set of JSON decoding options.
@@ -78,6 +80,13 @@ func MarshalDocument(value any) ([]byte, error) {
 		return nil, err
 	}
 	return data.Bytes(), nil
+}
+
+// MergeObject recursively patches destination, replacing arrays and scalars
+func MergeObject(destination, patch map[string]any) error {
+	return gabs.Wrap(destination).MergeFn(gabs.Wrap(patch), func(_, source any) any {
+		return source
+	})
 }
 
 // Normalize converts typed values to independent JSON data while preserving

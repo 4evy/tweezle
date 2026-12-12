@@ -12,7 +12,6 @@ import (
 	"text/scanner"
 
 	jsonutil "github.com/4evy/tweezle/internal/json"
-	"github.com/Jeffail/gabs/v2"
 )
 
 // ReadPreferences reads Firefox's literal preference format without evaluating
@@ -250,10 +249,7 @@ func MergeJSONPreference(profile Profile, name string, patch any) (string, error
 		if old == nil {
 			old = map[string]any{}
 		}
-		if err := gabs.Wrap(old).MergeFn(
-			gabs.Wrap(object),
-			func(_, source any) any { return source },
-		); err != nil {
+		if err := jsonutil.MergeObject(old, object); err != nil {
 			return "", err
 		}
 		value = old

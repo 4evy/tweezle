@@ -12,7 +12,6 @@ import (
 
 	"github.com/4evy/tweezle/addons/firefox"
 	jsonutil "github.com/4evy/tweezle/internal/json"
-	"github.com/Jeffail/gabs/v2"
 )
 
 func readObject(path string) (map[string]any, error) {
@@ -32,12 +31,6 @@ func readObject(path string) (map[string]any, error) {
 func objectFile(path string, object map[string]any) (firefox.ProfileFile, error) {
 	data, err := json.Marshal(object, json.Deterministic(true))
 	return firefox.ProfileFile{Path: path, Data: data}, err
-}
-func patchObject(object, patch map[string]any) error {
-	return gabs.Wrap(object).MergeFn(
-		gabs.Wrap(patch),
-		func(_, source any) any { return source },
-	)
 }
 
 // Zen's shortcut categories pair native <key> IDs with their label IDs
@@ -158,7 +151,7 @@ func (config Config) workspaces(profile firefox.Profile) (firefox.ProfileFile, e
 		}
 		found[id] = space
 		if patch, configured := config.Workspaces[id]; configured {
-			if err := patchObject(space, patch); err != nil {
+			if err := jsonutil.MergeObject(space, patch); err != nil {
 				return firefox.ProfileFile{}, err
 			}
 		}
@@ -172,7 +165,7 @@ func (config Config) workspaces(profile firefox.Profile) (firefox.ProfileFile, e
 			return firefox.ProfileFile{}, fmt.Errorf("new Zen workspace %s requires name", id)
 		}
 		space := map[string]any{"uuid": id, "name": "", "icon": nil, "containerTabId": 0, "theme": map[string]any{"type": "gradient", "gradientColors": []any{}, "opacity": 0.5, "texture": 0}}
-		if err := patchObject(space, patch); err != nil {
+		if err := jsonutil.MergeObject(space, patch); err != nil {
 			return firefox.ProfileFile{}, err
 		}
 		spaces = append(spaces, space)

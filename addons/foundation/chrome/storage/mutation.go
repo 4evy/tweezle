@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 
+	jsonutil "github.com/4evy/tweezle/internal/json"
 	"github.com/Jeffail/gabs/v2"
 )
 
@@ -92,14 +93,10 @@ func mergeJSONObjects(current, additions any) (map[string]any, error) {
 	if !ok {
 		return nil, errors.New("existing value must be an object for merge")
 	}
-	document := gabs.Wrap(currentMap)
-	if err := document.MergeFn(
-		gabs.Wrap(additionMap),
-		func(_, source any) any { return source },
-	); err != nil {
+	if err := jsonutil.MergeObject(currentMap, additionMap); err != nil {
 		return nil, err
 	}
-	return document.Data().(map[string]any), nil
+	return currentMap, nil
 }
 
 func appendUniqueJSON(current, additions any) ([]any, error) {
