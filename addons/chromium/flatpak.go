@@ -60,7 +60,7 @@ func (browser Browser) installFlatpak(ctx context.Context, options *InstallOptio
 		return err
 	}
 	paths := browser.Config.Paths[string(ModeLinux)]
-	needsExternal := len(browser.Extensions.ChromeStore)+len(browser.Extensions.CRX)+len(browser.Extensions.UpdateURL) > 0
+	needsExternal := browser.Extensions.RequiresExternalDirectory(browser.extensionInstallExclusions())
 	if len(paths.ExternalExtensionDirs) == 0 {
 		directory, err := app.ExtensionDirectory(".Extension", "chromium/extensions")
 		if err != nil && needsExternal {

@@ -153,6 +153,7 @@ type Options struct {
 	ResolveLatestRelease ResolveLatestReleaseFunc
 	CheckoutGit          CheckoutGitFunc
 	ExcludedIDs          map[string]bool
+	BeforePublish        func() error
 }
 
 // Result contains command-line unpacked extension paths and any mapping from a

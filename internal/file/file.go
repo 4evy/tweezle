@@ -5,10 +5,12 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"github.com/google/renameio/v2"
 )
@@ -96,4 +98,18 @@ func CopyFile(source, target string) (err error) {
 		return errors.New("source is not a regular file")
 	}
 	return WriteReader(target, input, info.Mode().Perm())
+}
+
+// LockDirectory serializes Tweezle writers without leaving a lock file
+// Closing the returned descriptor releases the reservation
+func LockDirectory(path string) (*os.File, error) {
+	dir, err := os.OpenFile(path, os.O_RDONLY|syscall.O_DIRECTORY, 0)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(dir.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		_ = dir.Close()
+		return nil, fmt.Errorf("cannot reserve %s for configuration: %w", path, err)
+	}
+	return dir, nil
 }

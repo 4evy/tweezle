@@ -74,6 +74,9 @@ func (browser Browser) Install(
 	ctx context.Context,
 	options InstallOptions,
 ) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	profile := expandPathTemplate(options.ProfileDir)
 	if profile == "" {
 		profile = browser.Config.DefaultProfileDir(options.Mode)
@@ -83,7 +86,14 @@ func (browser Browser) Install(
 	if err != nil {
 		return err
 	}
+	if options.ApplySettings && options.ProfileDir == "" &&
+		(len(browser.ExtensionSettings)+len(browser.ExtensionRuntime)+len(options.Settings)+len(options.SettingsSource)+len(browser.Config.Sites) > 0) {
+		return errors.New("extension settings and site data require a profile directory or --no-profile")
+	}
 	if options.ApplySettings && options.ProfileDir != "" {
+		if err := browser.ensureProfileNotRunning(options.ProfileDir); err != nil {
+			return err
+		}
 		options.preparedSites, err = foundation.PrepareSites(browser.Config.Sites)
 		if err != nil {
 			return err
@@ -96,6 +106,9 @@ func (browser Browser) Install(
 	}
 	if err := launcherpkg.CheckChromiumFlags(fixed, browser.Config.FlagsFile, options.ProfileDir); err != nil {
 		return err
+	}
+	if hasLoadExtensionFlag(fixed) && len(browser.Extensions.LoadedIDs(browser.extensionInstallExclusions())) != 0 {
+		return errors.New("manual --load-extension conflicts with configured unpacked extensions")
 	}
 	if browser.supportsLoadExtension != nil && !*browser.supportsLoadExtension &&
 		hasLoadExtensionFlag(fixed) {
@@ -202,6 +215,9 @@ func (browser Browser) installExtensions(
 		return errors.New("ublock.lite installation requires browser.paths.<platform>.external_extension_dirs; alternatively install the rendered managed policy")
 	}
 	excludedIDs := browser.extensionInstallExclusions()
+	if len(browser.Config.ExternalExtensionDirs(options.Mode)) == 0 && browser.Extensions.RequiresExternalDirectory(excludedIDs) {
+		return errors.New("store, CRX and update URL installation requires browser.paths.<platform>.external_extension_dirs")
+	}
 	httpClient, err := browser.extensionHTTPClient(ctx, launcher, excludedIDs)
 	if err != nil {
 		return err
@@ -229,6 +245,12 @@ func (browser Browser) installExtensions(
 		ResolveLatestRelease: httpClient.ResolveLatestGitHubRelease,
 		CheckoutGit:          gitClient.Checkout,
 		ExcludedIDs:          excludedIDs,
+		BeforePublish: func() error {
+			if options.ApplySettings {
+				return browser.ensureProfileNotRunning(options.ProfileDir)
+			}
+			return nil
+		},
 	})
 	if err != nil {
 		return err

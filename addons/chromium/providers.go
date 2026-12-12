@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/4evy/tweezle/addons/foundation/chrome/extensions"
 	"github.com/4evy/tweezle/internal/chromiumflags"
 	"github.com/4evy/tweezle/internal/providertoml"
 	"github.com/4evy/tweezle/internal/reflectutil"
@@ -47,11 +46,7 @@ func (config Config) validateExtensionLoading() error {
 			return errors.New(unsupportedExtensionRuntimeMessage)
 		}
 	}
-	if slices.ContainsFunc(config.Extensions.ZIP, func(extension extensions.ZIPExtension) bool {
-		return extension.LoadUnpacked
-	}) || slices.ContainsFunc(config.Extensions.Git, func(extension extensions.GitExtension) bool {
-		return extension.LoadUnpacked
-	}) || hasLoadExtensionFlag(config.Browser.Flags) {
+	if len(config.Extensions.LoadedIDs(nil)) != 0 || hasLoadExtensionFlag(config.Browser.Flags) {
 		return errors.New("this browser does not support --load-extension; use store or CRX installation, or load unpacked extensions manually in the browser")
 	}
 	return nil

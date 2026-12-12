@@ -109,13 +109,16 @@ type stagedUnpackedExtension struct {
 }
 
 func Install(ctx context.Context, options Options) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
 	if err := ValidateCatalog(options.Catalog); err != nil {
 		return Result{}, err
 	}
 	if options.Root == "" {
 		return Result{}, errors.New("extension installation root is required")
 	}
-	if options.Download == nil && catalogRequiresDownload(options.Catalog) {
+	if options.Download == nil && options.requiresDownload() {
 		return Result{}, errors.New("extension download function is required")
 	}
 	if err := normalizeInstallPaths(&options); err != nil {
@@ -125,6 +128,11 @@ func Install(ctx context.Context, options Options) (Result, error) {
 	if err := os.MkdirAll(crxDir, fileutil.DefaultDirPerm); err != nil {
 		return Result{}, err
 	}
+	reservation, err := fileutil.LockDirectory(filepath.Dir(crxDir))
+	if err != nil {
+		return Result{}, err
+	}
+	defer func() { _ = reservation.Close() }()
 	verifyFile := options.Verify
 	if verifyFile == nil {
 		verifyFile = VerifyFileSHA256
@@ -138,7 +146,9 @@ func Install(ctx context.Context, options Options) (Result, error) {
 		return Result{}, err
 	}
 	installed = append(installed, downloaded...)
-	result, err := installUnpackedExtensions(ctx, options, verifyFile)
+	var batch installBatch
+	defer batch.cleanup()
+	result, err := batch.installUnpackedExtensions(ctx, options, verifyFile)
 	if err != nil {
 		return Result{}, err
 	}
@@ -149,14 +159,64 @@ func Install(ctx context.Context, options Options) (Result, error) {
 		}
 	}
 	definitions := externalExtensionDefinitions(options, installed)
-	if err := syncExternalExtensionDefinitions(options, definitions); err != nil {
+	owners := map[string]string{}
+	for _, definition := range definitions {
+		owners[definition.ID] = definition.ID
+	}
+	for _, source := range slices.Sorted(maps.Keys(result.ExtensionIDAliases)) {
+		id := result.ExtensionIDAliases[source]
+		if previous, ok := owners[id]; ok {
+			return Result{}, fmt.Errorf("extensions %s and %s both install as %s", previous, source, id)
+		}
+		owners[id] = source
+	}
+	if err := batch.syncExternalExtensionDefinitions(options, definitions); err != nil {
+		return Result{}, err
+	}
+	if options.BeforePublish != nil {
+		if err := options.BeforePublish(); err != nil {
+			return Result{}, err
+		}
+	}
+	if err := batch.commit(ctx); err != nil {
 		return Result{}, err
 	}
 	return result, nil
 }
 
-func catalogRequiresDownload(catalog Catalog) bool {
-	return len(catalog.ChromeStore) > 0 || len(catalog.CRX) > 0 || len(catalog.ZIP) > 0
+func included[T identifiedCatalogExtension](entries []T, excluded map[string]bool) bool {
+	return slices.ContainsFunc(entries, func(entry T) bool {
+		id, _ := entry.catalogIdentity()
+		return !excluded[id]
+	})
+}
+
+func (options Options) requiresDownload() bool {
+	return included(options.Catalog.ChromeStore, options.ExcludedIDs) ||
+		included(options.Catalog.CRX, options.ExcludedIDs) ||
+		included(options.Catalog.ZIP, options.ExcludedIDs)
+}
+
+// LoadedIDs lists catalog entries the launcher loads from unpacked trees
+func (catalog Catalog) LoadedIDs(excluded map[string]bool) []string {
+	var ids []string
+	for _, extension := range catalog.ZIP {
+		if extension.LoadUnpacked && !excluded[extension.ID] {
+			ids = append(ids, extension.ID)
+		}
+	}
+	for _, extension := range catalog.Git {
+		if extension.LoadUnpacked && !excluded[extension.ID] {
+			ids = append(ids, extension.ID)
+		}
+	}
+	return ids
+}
+
+// RequiresExternalDirectory reports whether the browser needs definitions
+func (catalog Catalog) RequiresExternalDirectory(excluded map[string]bool) bool {
+	return included(catalog.ChromeStore, excluded) || included(catalog.CRX, excluded) ||
+		included(catalog.UpdateURL, excluded)
 }
 
 func normalizeInstallPaths(options *Options) error {
@@ -308,7 +368,7 @@ func installDownloadedExtensions(
 	return installed, nil
 }
 
-func installUnpackedExtensions(
+func (batch *installBatch) installUnpackedExtensions(
 	ctx context.Context,
 	options Options,
 	verify func(path, checksum string) error,
@@ -318,11 +378,14 @@ func installUnpackedExtensions(
 		if options.ExcludedIDs[extension.ID] {
 			continue
 		}
-		installed, err := installUnpackedExtension(ctx, options, verify, extension)
+		installed, err := batch.installUnpackedExtension(ctx, options, verify, extension)
 		if err != nil {
 			return Result{}, err
 		}
 		if extension.LoadUnpacked {
+			if strings.ContainsRune(installed.Path, ',') {
+				return Result{}, fmt.Errorf("unpacked extension path contains a comma: %s", installed.Path)
+			}
 			result.LoadExtensionPaths = append(result.LoadExtensionPaths, installed.Path)
 			result.ExtensionIDAliases[extension.ID] = installed.ID
 		}
@@ -331,11 +394,14 @@ func installUnpackedExtensions(
 		if options.ExcludedIDs[extension.ID] {
 			continue
 		}
-		installed, err := installGitExtension(ctx, options, extension)
+		installed, err := batch.installGitExtension(ctx, options, extension)
 		if err != nil {
 			return Result{}, err
 		}
 		if extension.LoadUnpacked {
+			if strings.ContainsRune(installed.Path, ',') {
+				return Result{}, fmt.Errorf("unpacked extension path contains a comma: %s", installed.Path)
+			}
 			result.LoadExtensionPaths = append(result.LoadExtensionPaths, installed.Path)
 			result.ExtensionIDAliases[extension.ID] = installed.ID
 		}
@@ -381,7 +447,7 @@ func externalExtensionDefinitions(
 // files not in the ledger, or whose contents no longer match it, belong to the
 // user and survive reconciliation.
 // Loader source: https://chromium.googlesource.com/chromium/src/+/dddaafb376caed960222ec039fe068737c3bb2db/chrome/browser/extensions/external_pref_loader.cc#90
-func syncExternalExtensionDefinitions(
+func (batch *installBatch) syncExternalExtensionDefinitions(
 	options Options,
 	definitions []externalExtensionDefinition,
 ) error {
@@ -401,11 +467,23 @@ func syncExternalExtensionDefinitions(
 		}
 		manifests := make(externalExtensionDirectoryState, len(definitions))
 		for _, definition := range definitions {
-			if err := writeExternalJSON(
-				filepath.Join(externalDir, definition.ID+externalManifestFileExtension),
-				definition.Manifest,
-			); err != nil {
+			path := filepath.Join(externalDir, definition.ID+externalManifestFileExtension)
+			old := previous.Directories[externalDir][definition.ID]
+			onDisk, err := readDefinition(path)
+			if err != nil {
 				return err
+			}
+			if onDisk != nil && !maps.Equal(onDisk, old) {
+				if maps.Equal(onDisk, definition.Manifest) {
+					// Matching user files stay outside our ownership ledger
+					continue
+				}
+				return fmt.Errorf("refusing to overwrite an unmanaged or modified extension definition: %s", path)
+			}
+			if !maps.Equal(onDisk, definition.Manifest) {
+				if err := batch.stageJSON(path, definition.Manifest, fileutil.DefaultFilePerm, onDisk); err != nil {
+					return err
+				}
 			}
 			manifests[definition.ID] = maps.Clone(definition.Manifest)
 		}
@@ -418,23 +496,24 @@ func syncExternalExtensionDefinitions(
 				continue
 			}
 			path := filepath.Join(directory, id+externalManifestFileExtension)
-			if err := removeExternalJSONIfUnchanged(
-				path,
-				previous.Directories[directory][id],
-			); err != nil {
+			onDisk, err := readDefinition(path)
+			if err != nil {
 				return err
+			}
+			if maps.Equal(onDisk, previous.Directories[directory][id]) {
+				batch.changes = append(batch.changes, installChange{target: path, expected: onDisk})
 			}
 		}
 	}
-	_, err = fileutil.WriteJSONIfChanged(
-		statePath,
-		current,
-		fileutil.PrivateFilePerm,
-	)
-	return err
+	return batch.stageJSON(statePath, current, fileutil.PrivateFilePerm, nil)
 }
 
 func readExternalExtensionState(path string) (externalExtensionState, error) {
+	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
+		return externalExtensionState{}, fmt.Errorf("managed external extension state must be a regular file: %s", path)
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return externalExtensionState{}, err
+	}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return externalExtensionState{
@@ -499,22 +578,27 @@ func validExternalManifest(manifest externalExtensionManifest) bool {
 		ValidExternalVersion(version)
 }
 
-func removeExternalJSONIfUnchanged(path string, expected externalExtensionManifest) error {
-	data, err := os.ReadFile(path)
+func readDefinition(path string) (externalExtensionManifest, error) {
+	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		return err
+		return nil, err
+	}
+	// An invalid or linked definition is present but never owned
+	if !info.Mode().IsRegular() {
+		return externalExtensionManifest{}, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
 	}
 	var current externalExtensionManifest
-	if err := json.Unmarshal(data, &current); err != nil || !maps.Equal(current, expected) {
-		return nil
+	if err := json.Unmarshal(data, &current); err != nil || current == nil {
+		return externalExtensionManifest{}, nil
 	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("remove stale external extension definition %s: %w", path, err)
-	}
-	return nil
+	return current, nil
 }
 
 func installCRXExtension(
@@ -538,7 +622,7 @@ func crxCachePath(directory string, extension DownloadedExtension) string {
 	return filepath.Join(directory, extension.ID+"-"+extension.Version+crxFileExtension)
 }
 
-func installUnpackedExtension(
+func (batch *installBatch) installUnpackedExtension(
 	ctx context.Context,
 	options Options,
 	verify func(path, checksum string) error,
@@ -574,12 +658,12 @@ func installUnpackedExtension(
 		},
 	)
 	if staged.root != "" {
-		defer func() { err = errors.Join(err, os.RemoveAll(staged.root)) }()
+		batch.temporary = append(batch.temporary, staged.root)
 	}
 	if err != nil {
 		return installedUnpackedExtension{}, err
 	}
-	return publishUnpackedDirectory(staged.path, paths.target, extension.Name, staged.id)
+	return batch.stageDirectory(staged.path, paths.target, extension.Name, staged.id)
 }
 
 func prepareUnpackedExtensionPaths(
@@ -652,7 +736,7 @@ func stageUnpackedArchive(
 	return stagedUnpackedExtension{root: temporaryDir, path: sourceDir, id: id}, nil
 }
 
-func installGitExtension(
+func (batch *installBatch) installGitExtension(
 	ctx context.Context,
 	options Options,
 	extension GitExtension,
@@ -670,7 +754,7 @@ func installGitExtension(
 	if err != nil {
 		return installedUnpackedExtension{}, err
 	}
-	defer func() { err = errors.Join(err, os.RemoveAll(temporaryDir)) }()
+	batch.temporary = append(batch.temporary, temporaryDir)
 	revision, err := options.CheckoutGit(ctx, temporaryDir, extension)
 	if err != nil {
 		return installedUnpackedExtension{}, fmt.Errorf(
@@ -698,68 +782,19 @@ func installGitExtension(
 	if err != nil {
 		return installedUnpackedExtension{}, err
 	}
-	return publishUnpackedDirectory(temporaryDir, filepath.Join(unpackedDir, extension.ID), extension.Name, id)
+	return batch.stageDirectory(temporaryDir, filepath.Join(unpackedDir, extension.ID), extension.Name, id)
 }
 
-func publishUnpackedDirectory(sourceDir, target, name, installedID string) (installedUnpackedExtension, error) {
-	// Replacing the whole staged tree removes files deleted by the update
-	if err := replaceDirectory(sourceDir, target); err != nil {
-		return installedUnpackedExtension{}, err
-	}
+func (batch *installBatch) stageDirectory(sourceDir, target, name, installedID string) (installedUnpackedExtension, error) {
+	batch.changes = append(batch.changes, installChange{source: sourceDir, target: target, directory: true})
 	if installedID == "" {
-		resolvedPath, err := filepath.EvalSymlinks(target)
+		parent, err := filepath.EvalSymlinks(filepath.Dir(target))
 		if err != nil {
-			return installedUnpackedExtension{}, fmt.Errorf(
-				"resolve installed %s path: %w",
-				name,
-				err,
-			)
+			return installedUnpackedExtension{}, fmt.Errorf("resolve installed %s path: %w", name, err)
 		}
-		installedID = UnpackedExtensionID(resolvedPath)
+		installedID = UnpackedExtensionID(filepath.Join(parent, filepath.Base(target)))
 	}
 	return installedUnpackedExtension{ID: installedID, Path: target}, nil
-}
-
-// replaceDirectory swaps a staged directory into place without first deleting
-// the working installation. The old tree is parked beside the target and
-// restored if the staged rename fails. All paths stay on the same filesystem,
-// so the individual renames remain atomic.
-func replaceDirectory(source, target string) (err error) {
-	parent := filepath.Dir(target)
-	backupRoot, err := os.MkdirTemp(parent, "."+filepath.Base(target)+"-previous-")
-	if err != nil {
-		return fmt.Errorf("reserve previous extension directory: %w", err)
-	}
-	keepBackup := false
-	defer func() {
-		if !keepBackup {
-			err = errors.Join(err, os.RemoveAll(backupRoot))
-		}
-	}()
-
-	backup := filepath.Join(backupRoot, "tree")
-	hadTarget := true
-	if err := os.Rename(target, backup); err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("park previous extension directory %s: %w", target, err)
-		}
-		hadTarget = false
-	}
-	if err := os.Rename(source, target); err != nil {
-		installErr := fmt.Errorf("install extension directory %s: %w", target, err)
-		if !hadTarget {
-			return installErr
-		}
-		if restoreErr := os.Rename(backup, target); restoreErr != nil {
-			keepBackup = true
-			return errors.Join(
-				installErr,
-				fmt.Errorf("restore previous extension directory %s (backup retained at %s): %w", target, backup, restoreErr),
-			)
-		}
-		return installErr
-	}
-	return nil
 }
 
 func resolveReleaseArtifact(
@@ -830,6 +865,9 @@ func withStagedDownload(
 	defer func() { err = errors.Join(err, os.RemoveAll(stage)) }()
 	path := filepath.Join(stage, name)
 	if err := download(ctx, path, rawURL); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if _, err := boundedFileSize(path, maxArtifactBytes); err != nil {
@@ -1103,9 +1141,4 @@ func ChromeStoreVersionFromCRXURL(id, crxURL string) (string, error) {
 		return "", fmt.Errorf("invalid Chrome Store CRX version %q for %s", version, id)
 	}
 	return version, nil
-}
-
-func writeExternalJSON(path string, value map[string]string) error {
-	_, err := fileutil.WriteJSONIfChanged(path, value, fileutil.DefaultFilePerm)
-	return err
 }
