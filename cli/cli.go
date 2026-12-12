@@ -46,28 +46,29 @@ type cliApplication struct {
 	quiet              bool
 }
 
-type fileInputs struct {
+type profileOptions struct {
 	ConfigPath        string
 	InputPath         string
 	ExtensionSettings []string
+	InstallDir        string
+	Platform          string
+	ProfileDir        string
 }
 
 type applyOptions struct {
-	fileInputs
-	Platform     string
-	InstallDir   string
+	profileOptions
 	AppDir       string
 	BinDir       string
-	ProfileDir   string
 	BrowserFlags []string
 	SkipProfile  bool
 }
 
-type profileOptions struct {
-	fileInputs
-	InstallDir string
-	Platform   string
-	ProfileDir string
+type resolvedProfile struct {
+	config  tweezle.Config
+	path    string
+	mode    tweezle.Mode
+	target  tweezle.Target
+	options tweezle.ApplyOptions
 }
 
 // Options selects the registered addons, executable, version, and streams
@@ -87,14 +88,18 @@ type Options struct {
 	Stderr             io.Writer
 }
 
+func (options Options) invocation() string {
+	if options.Invocation != "" || len(os.Args) == 0 {
+		return options.Invocation
+	}
+	return os.Args[0]
+}
+
 // Run executes commands or replaces the process when invoked as a launcher
 // Errors from command execution are reported to Options.Stderr by Cobra
 // The caller controls signal handling and exit status
 func Run(ctx context.Context, arguments []string, options Options) error {
-	invocation := options.Invocation
-	if invocation == "" {
-		invocation = os.Args[0]
-	}
+	invocation := options.invocation()
 	if handled, err := launcher.Run(invocation, arguments); handled {
 		if err != nil {
 			stderr := options.Stderr
@@ -119,19 +124,14 @@ func Run(ctx context.Context, arguments []string, options Options) error {
 // It does not dispatch installed launchers; an embedding application must call
 // launcher.Run at its executable entry point when it installs launchers
 func NewCommand(options Options) (*cobra.Command, error) {
-	if options.Invocation == "" {
-		options.Invocation = os.Args[0]
-	}
 	if options.LauncherExecutable == "" {
-		executable, err := launcher.ResolveExecutable(options.Invocation)
+		executable, err := launcher.ResolveExecutable(options.invocation())
 		if err != nil {
 			return nil, fmt.Errorf("find Tweezle executable: %w", err)
 		}
 		options.LauncherExecutable = executable
 	}
-	if options.Version == "" {
-		options.Version = defaultVersion
-	}
+	options.Version = cmp.Or(options.Version, defaultVersion)
 	if options.Stdin == nil {
 		options.Stdin = os.Stdin
 	}
@@ -200,11 +200,7 @@ Report issues: ` + issuesURL,
 }
 
 func newApplyCommand(app *cliApplication) *cobra.Command {
-	options := applyOptions{
-		Platform:   cmp.Or(os.Getenv(envPlatform), "auto"),
-		InstallDir: os.Getenv(envInstallDir),
-		BinDir:     os.Getenv(envBinDir),
-	}
+	options := applyOptions{BinDir: os.Getenv(envBinDir)}
 	command := &cobra.Command{
 		Use:                   "apply [flags] [CONFIG] [-- BROWSER_ARG...]",
 		Short:                 "Apply a complete browser configuration",
@@ -231,14 +227,7 @@ browser.`,
 			return options.run(command, app)
 		},
 	}
-	addFileInputFlags(command, &options.fileInputs)
-	addPlatformFlag(command, &options.Platform)
-	command.Flags().StringVar(
-		&options.InstallDir,
-		"install-dir",
-		options.InstallDir,
-		"Persistent extension and browser files (env: "+envInstallDir+")",
-	)
+	options.addFlags(command, "Persistent extension and browser files")
 	command.Flags().StringVar(
 		&options.AppDir,
 		"app-dir",
@@ -251,12 +240,6 @@ browser.`,
 		options.BinDir,
 		"Launcher directory (env: "+envBinDir+", then XDG_BIN_HOME)",
 	)
-	command.Flags().StringVar(
-		&options.ProfileDir,
-		"profile-dir",
-		"",
-		"Browser profile directory; overrides the configured platform profile",
-	)
 	command.Flags().BoolVar(
 		&options.SkipProfile,
 		"no-profile",
@@ -266,10 +249,8 @@ browser.`,
 	for _, flag := range []string{"extension-settings", "input", "profile-dir"} {
 		command.MarkFlagsMutuallyExclusive("no-profile", flag)
 	}
-	mustConfigureFlag(command.MarkFlagDirname("install-dir"))
 	mustConfigureFlag(command.MarkFlagDirname("app-dir"))
 	mustConfigureFlag(command.MarkFlagDirname("bin-dir"))
-	mustConfigureFlag(command.MarkFlagDirname("profile-dir"))
 	return command
 }
 
@@ -346,10 +327,7 @@ func newProfileApplyCommand(
 	app *cliApplication,
 	includeProfile bool,
 ) *cobra.Command {
-	options := profileOptions{
-		Platform:   cmp.Or(os.Getenv(envPlatform), "auto"),
-		InstallDir: os.Getenv(envInstallDir),
-	}
+	var options profileOptions
 	short := "Apply only extension storage settings to a profile"
 	long := `Apply direct extension storage settings and configured runtime scripts.
 Close the browser first so it cannot lock or overwrite extension storage.`
@@ -372,22 +350,7 @@ Close the browser first so it cannot race these updates.`
 			return options.run(command, app, includeProfile)
 		},
 	}
-	addFileInputFlags(command, &options.fileInputs)
-	addPlatformFlag(command, &options.Platform)
-	command.Flags().StringVar(
-		&options.InstallDir,
-		"install-dir",
-		options.InstallDir,
-		"Look up unpacked extensions in this installation (env: "+envInstallDir+")",
-	)
-	mustConfigureFlag(command.MarkFlagDirname("install-dir"))
-	command.Flags().StringVar(
-		&options.ProfileDir,
-		"profile-dir",
-		"",
-		"Browser profile directory; defaults to the configured platform profile",
-	)
-	mustConfigureFlag(command.MarkFlagDirname("profile-dir"))
+	options.addFlags(command, "Look up unpacked extensions in this installation")
 	return command
 }
 
@@ -427,83 +390,65 @@ the command safe to pipe.`,
 	return command
 }
 
-func addFileInputFlags(command *cobra.Command, inputs *fileInputs) {
+func (options *profileOptions) addFlags(command *cobra.Command, installUsage string) {
+	command.Flags().StringVar(&options.InstallDir, "install-dir", os.Getenv(envInstallDir),
+		installUsage+" (env: "+envInstallDir+")")
+	command.Flags().StringVar(&options.ProfileDir, "profile-dir", "",
+		"Browser profile directory; overrides the configured platform profile")
+	mustConfigureFlag(command.MarkFlagDirname("install-dir"))
+	mustConfigureFlag(command.MarkFlagDirname("profile-dir"))
 	command.Flags().StringVar(
-		&inputs.InputPath,
+		&options.InputPath,
 		"input",
 		"",
 		"Runtime values JSON file; use - for standard input",
 	)
 	command.Flags().StringArrayVar(
-		&inputs.ExtensionSettings,
+		&options.ExtensionSettings,
 		"extension-settings",
 		nil,
 		"Additional extension settings JSON file; repeat for more",
 	)
 	mustConfigureFlag(command.MarkFlagFilename("input", "json"))
 	mustConfigureFlag(command.MarkFlagFilename("extension-settings", "json"))
-}
-
-func addPlatformFlag(command *cobra.Command, platform *string) {
 	command.Flags().StringVar(
-		platform,
+		&options.Platform,
 		"platform",
-		*platform,
+		cmp.Or(os.Getenv(envPlatform), "auto"),
 		"Target platform: auto, linux, or macos (env: "+envPlatform+")",
 	)
-	if err := command.RegisterFlagCompletionFunc(
+	mustConfigureFlag(command.RegisterFlagCompletionFunc(
 		"platform",
 		cobra.FixedCompletions(
 			[]string{"auto", "linux", "macos"},
 			cobra.ShellCompDirectiveNoFileComp,
 		),
-	); err != nil {
-		panic(err)
-	}
+	))
 }
 
 func (options *applyOptions) run(
 	command *cobra.Command,
 	app *cliApplication,
 ) error {
-	config, configPath, input, err := options.load(command.InOrStdin(), app)
+	profile, err := options.resolve(command.InOrStdin(), app)
 	if err != nil {
 		return err
 	}
-	mode, err := resolvePlatform(options.Platform)
-	if err != nil {
-		return err
-	}
-	target, err := config.Target(mode)
-	if err != nil {
-		return err
-	}
-	profileDir := cmp.Or(options.ProfileDir, target.ProfileDir)
+	profileDir := profile.options.ProfileDir
 	if !options.SkipProfile && profileDir == "" &&
 		(options.InputPath != "" || len(options.ExtensionSettings) > 0) {
 		return fmt.Errorf(
 			"profile input was provided, but no profile is configured for %s; configure a profile path or pass --profile-dir",
-			mode,
+			profile.mode,
 		)
 	}
 	directories := xdgdirs.Current()
-	installDir := options.InstallDir
-	if installDir == "" {
-		installDir = filepath.Join(
-			directories.DataHome,
-			applicationName,
-			target.ExecutableName,
-		)
-	}
-	binDir := options.BinDir
-	if binDir == "" {
-		binDir = directories.BinHome
-	}
-	if err := config.Run(command.Context(), tweezle.InstallOptions{
-		ProfileDir:         profileDir,
-		Settings:           slices.Clone(options.ExtensionSettings),
-		Input:              input,
-		Mode:               mode,
+	installDir := cmp.Or(options.InstallDir,
+		filepath.Join(directories.DataHome, applicationName, profile.target.ExecutableName))
+	binDir := cmp.Or(options.BinDir, directories.BinHome)
+	if err := profile.config.Run(command.Context(), tweezle.InstallOptions{
+		ApplyOptions:       profile.options,
+		Mode:               profile.mode,
 		Root:               installDir,
 		AppDir:             options.AppDir,
 		BinDir:             binDir,
@@ -515,9 +460,9 @@ func (options *applyOptions) run(
 	}
 	status := fmt.Sprintf(
 		"Applied %s from %s\nLauncher: %s\nInstall: %s\n",
-		target.Name,
-		configPath,
-		filepath.Join(binDir, target.ExecutableName),
+		profile.target.Name,
+		profile.path,
+		filepath.Join(binDir, profile.target.ExecutableName),
 		installDir,
 	)
 	if !options.SkipProfile && profileDir != "" {
@@ -531,50 +476,33 @@ func (options *profileOptions) run(
 	app *cliApplication,
 	includeProfile bool,
 ) error {
-	config, configPath, input, err := options.load(command.InOrStdin(), app)
+	profile, err := options.resolve(command.InOrStdin(), app)
 	if err != nil {
 		return err
 	}
-	mode, err := resolvePlatform(options.Platform)
-	if err != nil {
-		return err
-	}
-	target, err := config.Target(mode)
-	if err != nil {
-		return err
-	}
-	profileDir := cmp.Or(options.ProfileDir, target.ProfileDir)
-	if profileDir == "" {
+	if profile.options.ProfileDir == "" {
 		return fmt.Errorf(
 			"no profile is configured for %s; configure a profile path or pass --profile-dir",
-			mode,
+			profile.mode,
 		)
 	}
-	applyOptions := tweezle.ApplyOptions{
-		ExtensionRoot: options.InstallDir,
-		ProfileDir:    profileDir,
-		Settings:      slices.Clone(options.ExtensionSettings),
-		Input:         input,
-	}
-	var operation any = tweezle.StorageOptions{ApplyOptions: applyOptions}
-	if includeProfile {
-		operation = tweezle.ProfileOptions{ApplyOptions: applyOptions}
-	}
-	err = config.Run(command.Context(), operation)
-	if err != nil {
-		return err
-	}
+	profile.options.ExtensionRoot = options.InstallDir
 	kind := "Extension storage"
+	var operation any = tweezle.StorageOptions{ApplyOptions: profile.options}
 	if includeProfile {
 		kind = "Profile settings"
+		operation = tweezle.ProfileOptions{ApplyOptions: profile.options}
+	}
+	if err := profile.config.Run(command.Context(), operation); err != nil {
+		return err
 	}
 	return statusf(
 		app,
 		command,
 		"%s applied to %s from %s\n",
 		kind,
-		profileDir,
-		configPath,
+		profile.options.ProfileDir,
+		profile.path,
 	)
 }
 
@@ -612,31 +540,38 @@ func renderPolicy(
 	return statusf(app, command, "Wrote policy: %s\n", outputPath)
 }
 
-func (inputs fileInputs) load(
-	stdin io.Reader,
-	app *cliApplication,
-) (tweezle.Config, string, []byte, error) {
-	config, configPath, err := app.loadConfig(inputs.ConfigPath)
+func (options profileOptions) resolve(stdin io.Reader, app *cliApplication) (resolvedProfile, error) {
+	paths, err := resolveConfigPaths(nonEmptySlice(options.ConfigPath))
 	if err != nil {
-		return tweezle.Config{}, "", nil, err
-	}
-	input, err := readApplyInput(inputs.InputPath, stdin)
-	if err != nil {
-		return tweezle.Config{}, "", nil, err
-	}
-	return config, configPath, input, nil
-}
-
-func (app *cliApplication) loadConfig(path string) (tweezle.Config, string, error) {
-	paths, err := resolveConfigPaths(nonEmptySlice(path))
-	if err != nil {
-		return tweezle.Config{}, "", err
+		return resolvedProfile{}, err
 	}
 	config, err := app.loadBrowserConfig(paths[0])
 	if err != nil {
-		return tweezle.Config{}, "", err
+		return resolvedProfile{}, err
 	}
-	return config, paths[0], nil
+	input, err := readApplyInput(options.InputPath, stdin)
+	if err != nil {
+		return resolvedProfile{}, err
+	}
+	mode, err := resolvePlatform(options.Platform)
+	if err != nil {
+		return resolvedProfile{}, err
+	}
+	target, err := config.Target(mode)
+	if err != nil {
+		return resolvedProfile{}, err
+	}
+	return resolvedProfile{
+		config: config,
+		path:   paths[0],
+		mode:   mode,
+		target: target,
+		options: tweezle.ApplyOptions{
+			ProfileDir: cmp.Or(options.ProfileDir, target.ProfileDir),
+			Settings:   slices.Clone(options.ExtensionSettings),
+			Input:      input,
+		},
+	}, nil
 }
 
 func resolveConfigPaths(paths []string) ([]string, error) {
@@ -773,13 +708,7 @@ func completeSingleConfig(
 	return completeConfigFiles(command, arguments, "")
 }
 
-func completeConfigFiles(
-	_ *cobra.Command,
-	_ []string,
-	_ string,
-) ([]cobra.Completion, cobra.ShellCompDirective) {
-	return []cobra.Completion{"toml"}, cobra.ShellCompDirectiveFilterFileExt
-}
+var completeConfigFiles = cobra.FixedCompletions([]string{"toml"}, cobra.ShellCompDirectiveFilterFileExt)
 
 func mustConfigureFlag(err error) {
 	if err != nil {
