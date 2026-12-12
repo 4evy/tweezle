@@ -2,13 +2,11 @@ package firefox
 
 import (
 	"fmt"
-	"reflect"
-	"regexp"
 
 	"github.com/4evy/tweezle"
 	foundation "github.com/4evy/tweezle/addons/foundation/firefox"
+	"github.com/4evy/tweezle/internal/providertoml"
 	"github.com/4evy/tweezle/internal/reflectutil"
-	"github.com/pelletier/go-toml/v2"
 )
 
 // Provider prepares fork-specific preferences and native files while the engine
@@ -28,8 +26,6 @@ type ProviderAddon struct {
 	Name   string
 	Decode func([]byte, tweezle.Source) (Provider, error)
 }
-
-var providerNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 func NewProviderAddon[T Provider](name string) ProviderAddon {
 	return ProviderAddon{Name: name, Decode: func(data []byte, source tweezle.Source) (Provider, error) {
@@ -63,48 +59,17 @@ func (config Config) validateProviders() error {
 }
 
 func decodeConfig(data []byte, source tweezle.Source, addons []ProviderAddon) (Config, error) {
-	var document map[string]any
-	if err := toml.Unmarshal(data, &document); err != nil {
-		return Config{}, err
-	}
-	section, _ := document["firefox"].(map[string]any)
-	shared := map[string]bool{}
-	for field := range reflect.TypeFor[Config]().Fields() {
-		shared[field.Tag.Get("toml")] = true
-	}
-	seen := map[string]bool{}
-	var providers []Provider
-	for _, addon := range addons {
-		if !providerNamePattern.MatchString(addon.Name) || shared[addon.Name] || seen[addon.Name] || addon.Decode == nil {
-			return Config{}, fmt.Errorf("invalid or duplicate Firefox provider registration %q", addon.Name)
-		}
-		seen[addon.Name] = true
-		value, present := section[addon.Name]
-		if !present {
-			continue
-		}
-		table, ok := value.(map[string]any)
-		if !ok {
-			return Config{}, fmt.Errorf("firefox.%s must be a table", addon.Name)
-		}
-		encoded, err := toml.Marshal(table)
-		if err != nil {
-			return Config{}, err
-		}
-		provider, err := addon.Decode(encoded, source)
-		if err != nil {
-			return Config{}, fmt.Errorf("firefox.%s: %w", addon.Name, err)
-		}
-		providers = append(providers, provider)
-		delete(section, addon.Name)
-	}
-	encoded, err := toml.Marshal(document)
-	if err != nil {
-		return Config{}, err
-	}
-	decoded, err := tweezle.DecodeTOML[struct {
+	type document struct {
 		Firefox Config `toml:"firefox"`
-	}](encoded)
+	}
+	tables := make([]providertoml.Addon[Provider], len(addons))
+	for i, addon := range addons {
+		tables[i].Name = addon.Name
+		if addon.Decode != nil {
+			tables[i].Decode = func(table []byte) (Provider, error) { return addon.Decode(table, source) }
+		}
+	}
+	decoded, providers, err := providertoml.Decode[Config, document](data, "firefox", tables)
 	if err != nil {
 		return Config{}, err
 	}

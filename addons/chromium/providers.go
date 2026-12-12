@@ -7,6 +7,7 @@ import (
 
 	"github.com/4evy/tweezle/addons/foundation/chrome/extensions"
 	"github.com/4evy/tweezle/internal/chromiumflags"
+	"github.com/4evy/tweezle/internal/providertoml"
 	"github.com/4evy/tweezle/internal/reflectutil"
 )
 
@@ -76,7 +77,7 @@ func (config Config) policyNamespace() (string, error) {
 		current := ""
 		if scoped, ok := provider.(PolicyNamespaceProvider); ok {
 			current = scoped.PolicyNamespace()
-			if !addonNamePattern.MatchString(current) {
+			if !providertoml.ValidName(current) {
 				return "", fmt.Errorf("invalid managed policy namespace %q", current)
 			}
 		}

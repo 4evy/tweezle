@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 
 	"github.com/4evy/tweezle"
 	jsonutil "github.com/4evy/tweezle/internal/json"
+	"github.com/4evy/tweezle/internal/reflectutil"
 )
 
 type Catalog struct {
@@ -72,74 +72,64 @@ func (catalog Catalog) Resolve(config any, raw map[string]any) (map[string]any, 
 	}
 	values := map[string]any{}
 	var errs []error
-	var visit func(reflect.Value, string)
-	visit = func(value reflect.Value, prefix string) {
-		for field, option := range value.Fields() {
-			name, _, _ := strings.Cut(field.Tag.Get("toml"), ",")
-			if !field.IsExported() || name == "" || name == "-" || name == "managed_policies" {
-				continue
-			}
-			name = prefix + name
-			if option.Kind() == reflect.Struct {
-				visit(option, name+".")
-				continue
-			}
-			rule, exists := catalog.Entries[name]
-			if !exists {
-				errs = append(errs, fmt.Errorf("missing managed policy mapping for %s", name))
-				continue
-			}
-			if option.Kind() == reflect.Pointer {
-				if option.IsNil() {
-					continue
-				}
-				option = option.Elem()
-			} else if option.Kind() == reflect.String && option.String() == "" {
-				continue
-			}
-			var resolved any
-			valid := false
-			switch rule.Type {
-			case "bool":
-				valid = option.Kind() == reflect.Bool
-			case "int":
-				valid = option.CanInt()
-			case "string", "choice":
-				valid = option.Kind() == reflect.String
-			}
-			if !valid {
-				errs = append(errs, fmt.Errorf("%s has type %s, incompatible with policy type %s", name, option.Type(), rule.Type))
-				continue
-			}
-			switch rule.Type {
-			case "bool":
-				resolved = option.Bool() != rule.Inverse
-			case "choice":
-				choice, ok := rule.Choices[option.String()]
-				if !ok {
-					errs = append(errs, fmt.Errorf("%s has invalid value %q", name, option.String()))
-					continue
-				}
-				resolved = int64(choice)
-			case "int":
-				integer := int(option.Int())
-				if len(rule.AllowedInts) > 0 && !slices.Contains(rule.AllowedInts, integer) {
-					errs = append(errs, fmt.Errorf("%s must be one of %v, got %d", name, rule.AllowedInts, integer))
-					continue
-				}
-				resolved = int64(integer)
-			case "string":
-				text := option.String()
-				if len(rule.AllowedStrings) > 0 && !slices.Contains(rule.AllowedStrings, text) {
-					errs = append(errs, fmt.Errorf("%s must be one of %v, got %q", name, rule.AllowedStrings, text))
-					continue
-				}
-				resolved = text
-			}
-			values[rule.Policy] = resolved
+	for name, option := range reflectutil.TOMLFields(config) {
+		if name == "managed_policies" {
+			continue
 		}
+		rule, exists := catalog.Entries[name]
+		if !exists {
+			errs = append(errs, fmt.Errorf("missing managed policy mapping for %s", name))
+			continue
+		}
+		if option.Kind() == reflect.Pointer {
+			if option.IsNil() {
+				continue
+			}
+			option = option.Elem()
+		} else if option.Kind() == reflect.String && option.String() == "" {
+			continue
+		}
+		var resolved any
+		valid := false
+		switch rule.Type {
+		case "bool":
+			valid = option.Kind() == reflect.Bool
+		case "int":
+			valid = option.CanInt()
+		case "string", "choice":
+			valid = option.Kind() == reflect.String
+		}
+		if !valid {
+			errs = append(errs, fmt.Errorf("%s has type %s, incompatible with policy type %s", name, option.Type(), rule.Type))
+			continue
+		}
+		switch rule.Type {
+		case "bool":
+			resolved = option.Bool() != rule.Inverse
+		case "choice":
+			choice, ok := rule.Choices[option.String()]
+			if !ok {
+				errs = append(errs, fmt.Errorf("%s has invalid value %q", name, option.String()))
+				continue
+			}
+			resolved = int64(choice)
+		case "int":
+			integer := int(option.Int())
+			if len(rule.AllowedInts) > 0 && !slices.Contains(rule.AllowedInts, integer) {
+				errs = append(errs, fmt.Errorf("%s must be one of %v, got %d", name, rule.AllowedInts, integer))
+				continue
+			}
+			resolved = int64(integer)
+		case "string":
+			text := option.String()
+			if len(rule.AllowedStrings) > 0 && !slices.Contains(rule.AllowedStrings, text) {
+				errs = append(errs, fmt.Errorf("%s must be one of %v, got %q", name, rule.AllowedStrings, text))
+				continue
+			}
+			resolved = text
+		}
+		values[rule.Policy] = resolved
 	}
-	visit(root, "")
 	values, err := normalize(values)
 	errs = append(errs, err)
 	raw, err = normalize(raw)
