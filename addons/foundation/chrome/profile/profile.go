@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	chromium "github.com/4evy/tweezle/addons/foundation/chrome"
 	fileutil "github.com/4evy/tweezle/internal/file"
 	jsonutil "github.com/4evy/tweezle/internal/json"
 )
@@ -103,6 +104,12 @@ func read(profileDir string, file dataFile) (map[string]any, error) {
 }
 
 func write(profileDir string, file dataFile, values map[string]any) error {
+	if profileDir == "" {
+		return errors.New("profile directory is required")
+	}
+	if err := chromium.EnsureProfileNotRunning(profileDir); err != nil {
+		return err
+	}
 	if _, err := fileutil.WriteJSONIfChanged(
 		file.path(profileDir),
 		values,

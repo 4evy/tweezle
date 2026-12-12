@@ -38,6 +38,9 @@ func lockProfile(profileDir string) (unlock func(), err error) {
 	if err != nil {
 		return nil, err
 	}
+	if !info.IsDir() {
+		return nil, errors.New("firefox profile must be an existing directory")
+	}
 	activeProfiles.Lock()
 	for path, active := range activeProfiles.paths {
 		if path == profileDir || os.SameFile(info, active) {
@@ -86,11 +89,15 @@ func lockProfile(profileDir string) (unlock func(), err error) {
 			}
 			return nil, fmt.Errorf("firefox profile has a symlink lock; close the browser and resolve any stale lock before retrying: %s", profileDir)
 		}
-		if name == ".parentlock" && info.Mode().IsRegular() {
+		if !info.Mode().IsRegular() || info.Sys().(*syscall.Stat_t).Nlink != 1 {
+			return nil, fmt.Errorf("invalid Firefox profile lock %s: expected a regular file without hard links", name)
+		}
+		if name == ".parentlock" {
 			hasParentLock = true
 		}
 	}
-	file, err := os.OpenFile(filepath.Join(profileDir, ".parentlock"), os.O_CREATE|os.O_WRONLY, 0o600)
+	path := filepath.Join(profileDir, ".parentlock")
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +105,13 @@ func lockProfile(profileDir string) (unlock func(), err error) {
 	if err := syscall.FcntlFlock(file.Fd(), syscall.F_SETLK, &lock); err != nil {
 		_ = file.Close()
 		return nil, fmt.Errorf("firefox profile is in use or cannot be locked; close the browser and retry: %s: %w", profileDir, err)
+	}
+	opened, statErr := file.Stat()
+	current, pathErr := os.Lstat(path)
+	if statErr != nil || pathErr != nil || !os.SameFile(opened, current) ||
+		!opened.Mode().IsRegular() || opened.Sys().(*syscall.Stat_t).Nlink != 1 {
+		_ = file.Close()
+		return nil, errors.Join(errors.New("firefox profile lock changed while acquiring it"), statErr, pathErr)
 	}
 	return sync.OnceFunc(func() {
 		_ = file.Close()

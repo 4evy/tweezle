@@ -27,43 +27,37 @@ func readPreferenceCalls(data []byte, name string, result map[string]any) error 
 }
 
 func (module Module) applyProfile(ctx context.Context, directory string, preferences map[string]any) error {
-	return module.applyProfileWithCommand(ctx, directory, preferences, nil)
+	directory, unlock, err := reserveProfile(directory)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return module.applyLockedProfile(ctx, directory, preferences, nil)
 }
 
-func (module Module) applyProfileWithCommand(ctx context.Context, directory string, preferences map[string]any, command []string) error {
-	if len(module.Config.Providers) == 0 && len(module.Config.Sites) == 0 {
-		return ApplyPreferences(ctx, directory, preferences)
+func reserveProfile(directory string) (string, func(), error) {
+	if directory == "" {
+		return "", nil, errors.New("firefox profile directory is required")
 	}
+	directory, err := filepath.Abs(directory)
+	if err != nil {
+		return "", nil, err
+	}
+	directory, err = filepath.EvalSymlinks(directory)
+	if err != nil {
+		return "", nil, err
+	}
+	unlock, err := foundation.LockProfile(directory)
+	return directory, unlock, err
+}
+
+func (module Module) applyLockedProfile(ctx context.Context, directory string, preferences map[string]any, command []string) error {
 	if err := module.Config.validateProviders(); err != nil {
 		return err
 	}
 	if err := validatePreferences(preferences); err != nil {
 		return err
 	}
-	if directory == "" {
-		return errors.New("firefox profile directory is required")
-	}
-	var err error
-	directory, err = filepath.Abs(directory)
-	if err != nil {
-		return err
-	}
-	directory, err = filepath.EvalSymlinks(directory)
-	if err != nil {
-		return err
-	}
-	info, err := os.Stat(directory)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() {
-		return errors.New("firefox profile must be an existing directory")
-	}
-	unlock, err := foundation.LockProfile(directory)
-	if err != nil {
-		return err
-	}
-	defer unlock()
 	sitePaths := siteDataPaths(module.Config.Sites)
 	files, err := module.prepareProfileFiles(ctx, directory, preferences, sitePaths)
 	if err != nil {

@@ -103,6 +103,15 @@ func (module Module) install(ctx context.Context, options tweezle.InstallOptions
 	if options.ApplySettings && !applyProfile && (len(preferences) > 0 || len(config.Providers) > 0 || len(config.Sites) > 0) {
 		return errors.New("firefox preferences and site data require a configured profile_dir or --profile-dir")
 	}
+	// Reserve the profile before publishing policies or a new launcher
+	if applyProfile {
+		resolved, unlock, err := reserveProfile(profileDir)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		profileDir = resolved
+	}
 	if policyPath != "" {
 		var output bytes.Buffer
 		if err := EncodePolicies(&output, policies); err != nil {
@@ -126,7 +135,7 @@ func (module Module) install(ctx context.Context, options tweezle.InstallOptions
 		}
 	}
 	if applyProfile {
-		return module.applyProfileWithCommand(ctx, profileDir, preferences, command)
+		return module.applyLockedProfile(ctx, profileDir, preferences, command)
 	}
 	return nil
 }

@@ -96,11 +96,11 @@ func chromiumSingletonLockActive(target string) (bool, error) {
 	if lockHost != hostname {
 		return true, nil
 	}
-	pid, err := strconv.Atoi(processID)
-	if err != nil || pid <= 0 {
+	pid, err := strconv.ParseInt(processID, 10, 32)
+	if err != nil || pid <= 0 || strconv.FormatInt(pid, 10) != processID {
 		return false, fmt.Errorf("invalid Chromium singleton target %q", target)
 	}
-	err = syscall.Kill(pid, 0)
+	err = syscall.Kill(int(pid), 0)
 	switch {
 	case err == nil, errors.Is(err, syscall.EPERM):
 		return true, nil
