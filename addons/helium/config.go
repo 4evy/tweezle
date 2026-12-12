@@ -35,6 +35,7 @@ type Config struct {
 }
 
 type ServicesConfig struct {
+	WebPush         *bool   `toml:"web_push"`
 	Enabled         *bool   `toml:"enabled"`
 	UserConsented   *bool   `toml:"user_consented"`
 	OriginOverride  *string `toml:"origin_override"`
@@ -58,6 +59,7 @@ type ToolbarConfig struct {
 }
 
 type AppearanceConfig struct {
+	UIDensity              string     `toml:"ui_density"`
 	Layout                 LayoutMode `toml:"layout"`
 	VerticalRightAligned   *bool      `toml:"vertical_right_aligned"`
 	CenteredLocationBar    *bool      `toml:"centered_location_bar"`
@@ -71,6 +73,7 @@ type AppearanceConfig struct {
 }
 
 type BehaviorConfig struct {
+	PersistentPins               *bool `toml:"persistent_pins"`
 	NewTabNextToActive           *bool `toml:"new_tab_next_to_active"`
 	CycleTabsByMostRecentUse     *bool `toml:"cycle_tabs_by_most_recent_use"`
 	ShiftRightClickMenu          *bool `toml:"shift_right_click_menu"`

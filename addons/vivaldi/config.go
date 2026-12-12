@@ -16,6 +16,8 @@ type Config struct {
 }
 
 type TabsConfig struct {
+	HorizontalScrolling      *bool           `toml:"horizontal_scrolling"`
+	ShowPinnedGroup          *bool           `toml:"show_pinned_group"`
 	Position                 TabPosition     `toml:"position"`
 	Stacking                 TabStacking     `toml:"stacking"`
 	NewTabPosition           NewTabPosition  `toml:"new_tab_position"`

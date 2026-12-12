@@ -1,5 +1,5 @@
 {
-  "audited_against": "Helium 0.19.2 (9aa23f3cd9e5e6bcb91c8c8029b738e8da2de493) on Chromium 155.0.8059.39",
+  "audited_against": "Helium 0.23.1 (42bc6558925c5c9a07b01437bbdd6c7e577680b2) on Chromium 159.0.8154.58",
   "profile": {
     "completed_onboarding": "helium.completed_onboarding",
     "services.enabled": "helium.services.enabled",
@@ -39,11 +39,14 @@
     "theme.grayscale": "browser.theme.is_grayscale2",
     "theme.user_color": "browser.theme.user_color2",
     "theme.extension_id": "extensions.theme.id",
-    "appearance.show_progress_bar": "helium.browser.show_progress_bar"
+    "appearance.show_progress_bar": "helium.browser.show_progress_bar",
+    "behavior.persistent_pins": "helium.browser.persistent_pins",
+    "services.web_push": "helium.services.web_push"
   },
   "local_state": {
     "crash_reporting": "helium.crash_reporting.mode",
-    "behavior.suppress_default_browser_prompt": "helium.browser.default_browser_infobar_rejected"
+    "behavior.suppress_default_browser_prompt": "helium.browser.default_browser_infobar_rejected",
+    "appearance.ui_density": "helium.browser.ui_density"
   },
   "choices": {
     "appearance.layout": {
@@ -78,6 +81,18 @@
         },
         {
           "name": "automatic",
+          "value": 1
+        }
+      ]
+    },
+    "appearance.ui_density": {
+      "options": [
+        {
+          "name": "default",
+          "value": 0
+        },
+        {
+          "name": "spacious",
           "value": 1
         }
       ]

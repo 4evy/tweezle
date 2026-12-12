@@ -11,8 +11,8 @@ import (
 )
 
 // Config exposes desktop switches audited against ungoogled Chromium
-// 155.0.8059.39, revision ffeb45a2bb88bc56a1dfed31410aeb10e9efcd5a
-// Source: https://github.com/ungoogled-software/ungoogled-chromium/blob/ffeb45a2bb88bc56a1dfed31410aeb10e9efcd5a/docs/flags.md
+// 159.0.8154.58, revision a0d83e70ad876025e7727266318c9e8d23b98a3b
+// Source: https://redirect.github.com/ungoogled-software/ungoogled-chromium/blob/a0d83e70ad876025e7727266318c9e8d23b98a3b/docs/flags.md
 // True emits the corresponding switch; false and nil emit nothing. Empty enums
 // and nil values are omitted; configured strings must be nonempty. Shared
 // browser.flags can configure Chromium feature lists and additional switches
@@ -34,6 +34,7 @@ type Config struct {
 	HideExtensionsMenu                 *bool                        `toml:"hide_extensions_menu"`
 	HideFullscreenExitUI               *bool                        `toml:"hide_fullscreen_exit_ui"`
 	HideTabCloseButtons                *bool                        `toml:"hide_tab_close_buttons"`
+	HideWindowButtons                  *bool                        `toml:"hide_window_buttons"`
 	RemoveGrabHandle                   *bool                        `toml:"remove_grab_handle"`
 	CustomNewTabURL                    *string                      `toml:"custom_new_tab_url"`
 	HTTPAcceptHeader                   *string                      `toml:"http_accept_header"`
@@ -187,6 +188,7 @@ func (config Config) Contributions() chromium.Contribution {
 		{config.HideExtensionsMenu, "--hide-extensions-menu"},
 		{config.HideFullscreenExitUI, "--hide-fullscreen-exit-ui"},
 		{config.HideTabCloseButtons, "--hide-tab-close-buttons"},
+		{config.HideWindowButtons, "--hide-window-buttons"},
 		{config.RemoveGrabHandle, "--remove-grab-handle"},
 	} {
 		if option.value != nil && *option.value {

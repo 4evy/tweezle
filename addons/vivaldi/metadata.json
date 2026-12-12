@@ -1,5 +1,5 @@
 {
-  "audited_against": "opt/vivaldi/resources/vivaldi/prefs_definitions.json in https://downloads.vivaldi.com/stable/vivaldi-stable_8.2.4133.84-1_amd64.deb and https://downloads.vivaldi.com/stable/vivaldi-stable_8.3.4191.47-1_amd64.deb",
+  "audited_against": "opt/vivaldi/resources/vivaldi/prefs_definitions.json in https://downloads.vivaldi.com/stable/vivaldi-stable_8.3.4191.57-1_amd64.deb",
   "profile": {
     "completed_onboarding": "vivaldi.startup.has_seen_welcome_page",
     "tabs.position": "vivaldi.tabs.bar.position",
@@ -32,7 +32,9 @@
     "behavior.mouse_gestures": "vivaldi.mouse_gestures.enabled",
     "behavior.rocker_gestures": "vivaldi.mouse_gestures.rocker_gestures.enabled",
     "behavior.scroll_to_switch_tabs": "vivaldi.mouse_wheel.tab_switch",
-    "behavior.confirm_window_close": "vivaldi.windows.show_window_close_confirmation_dialog"
+    "behavior.confirm_window_close": "vivaldi.windows.show_window_close_confirmation_dialog",
+    "tabs.horizontal_scrolling": "vivaldi.tabs.horizontal_scrolling",
+    "tabs.show_pinned_group": "vivaldi.tabs.show_pinned_group"
   },
   "local_state": {},
   "choices": {

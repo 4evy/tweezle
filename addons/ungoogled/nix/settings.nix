@@ -28,6 +28,7 @@ in
   hide_extensions_menu = optionalBool "Hide the extensions container, including pinned extensions.";
   hide_fullscreen_exit_ui = optionalBool "Hide the fullscreen exit button and popup.";
   hide_tab_close_buttons = optionalBool "Hide tab close buttons.";
+  hide_window_buttons = optionalBool "Hide window controls on browser-drawn title bars.";
   remove_grab_handle = optionalBool "Remove the empty tabstrip space reserved for moving the window.";
   custom_new_tab_url = optionalNonEmptyString "Set an internal, external, or local new tab URL.";
   http_accept_header = optionalNonEmptyString "Override the default HTTP Accept header.";

@@ -48,6 +48,7 @@ external_extension_dirs = [
 # --- 2. Tabs and appearance ---------------------------------------------------
 
 [browser.helium.appearance]
+# ui_density = "spacious" # default | spacious, shared across profiles
 layout = "vertical" # classic | compact | vertical | dynamic
 # vertical_right_aligned = false
 # centered_location_bar = true
@@ -58,6 +59,7 @@ layout = "vertical" # classic | compact | vertical | dynamic
 # zen_mode = false
 
 [browser.helium.behavior]
+# persistent_pins = true
 new_tab_next_to_active = true
 cycle_tabs_by_most_recent_use = true
 # shift_right_click_menu = true

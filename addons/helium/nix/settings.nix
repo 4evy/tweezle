@@ -28,10 +28,12 @@ in
       Allow browser update checks where supported by the build. Component
       update checks also require acceptance of the relevant services schema.
     '';
+    web_push = optionalBool "Allow push notifications when Helium Web Push is enabled.";
     ublock_assets = optionalBool "Allow Helium to update its bundled uBlock assets.";
   } "Helium-only service controls.";
 
   appearance = optionalSubmodule {
+    ui_density = choice "appearance.ui_density" "Browser UI density across all profiles.";
     layout = choice "appearance.layout" "Helium browser layout.";
     vertical_right_aligned = optionalBool "Place Helium vertical tabs on the right.";
     centered_location_bar = optionalBool "Center Helium's location bar.";
@@ -45,6 +47,7 @@ in
   } "Helium-only appearance controls.";
 
   behavior = optionalSubmodule {
+    persistent_pins = optionalBool "Restore pinned tabs on startup.";
     new_tab_next_to_active = optionalBool "Open new tabs next to the active tab.";
     cycle_tabs_by_most_recent_use = optionalBool "Cycle tabs in most-recently-used order.";
     shift_right_click_menu = optionalBool "Enable Helium's Shift-right-click menu behavior.";

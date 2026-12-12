@@ -9,6 +9,8 @@ in
   completed_onboarding = optionalBool "Mark the Vivaldi welcome screen as seen.";
 
   tabs = optionalSubmodule {
+    horizontal_scrolling = optionalBool "Allow horizontal scrolling in tab bars.";
+    show_pinned_group = optionalBool "Align pinned tabs horizontally in vertical tab bars.";
     position = choice "tabs.position" "Place the Vivaldi tab bar.";
     stacking = choice "tabs.stacking" "Choose the Vivaldi tab stack layout.";
     new_tab_position = choice "tabs.new_tab_position" "Choose where new tabs open.";
