@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	goruntime "runtime"
 	"slices"
 	"syscall"
 	"time"
@@ -15,7 +16,7 @@ import (
 	"github.com/chromedp/chromedp/remote"
 )
 
-func browserCommandOptions(prefix []string, command **exec.Cmd) []chromedp.ExecAllocatorOption {
+func browserCommandOptions(prefix []string, command **exec.Cmd, usesCookies bool) []chromedp.ExecAllocatorOption {
 	options := []chromedp.ExecAllocatorOption{
 		chromedp.ExecPath(prefix[0]),
 		// Do not let the allocator implicitly disable sandboxing when run as root
@@ -29,6 +30,10 @@ func browserCommandOptions(prefix []string, command **exec.Cmd) []chromedp.ExecA
 			cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 			cmd.WaitDelay = 2 * time.Second
 		}),
+	}
+	// Only cookie maintenance needs access to the browser's encryption state
+	if goruntime.GOOS == "darwin" && !usesCookies {
+		options = append(options, chromedp.Flag("use-mock-keychain", true))
 	}
 	if len(prefix) > 1 {
 		// Flatpak does not forward chromedp's inherited pipe descriptors
@@ -72,7 +77,7 @@ func evaluateExtensionCommand(ctx context.Context, prefix []string, directory, p
 		return errors.New("extension has both SQLite and LevelDB IndexedDB stores; refusing to discard either")
 	}
 	var command *exec.Cmd
-	allocatorOptions := append(browserCommandOptions(prefix, &command),
+	allocatorOptions := append(browserCommandOptions(prefix, &command, false),
 		chromedp.UserDataDir(profile),
 		chromedp.Flag("headless", "new"),
 		chromedp.Flag("profile-directory", extensionStageProfile),

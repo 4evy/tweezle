@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -117,7 +118,11 @@ func EvaluateSitesCommand(ctx context.Context, prefix []string, root string, ent
 			_ = connection.Close()
 		}
 	}()
-	allocatorOptions := append(browserCommandOptions(prefix, &command),
+	usesCookies := slices.ContainsFunc(entries, func(entry PreparedSite) bool {
+		site := entry.config
+		return site.Script != "" || site.ClearCookies || len(site.Cookies) != 0
+	})
+	allocatorOptions := append(browserCommandOptions(prefix, &command, usesCookies),
 		chromedp.UserDataDir(root),
 		chromedp.Flag("headless", "new"),
 		chromedp.Flag("profile-directory", siteStageProfile),

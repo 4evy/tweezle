@@ -47,7 +47,7 @@ func readBrowserIdentityCommand(ctx context.Context, prefix func(string) ([]stri
 	var command *exec.Cmd
 	// Headless mode changes the user agent. Chromium honors no-startup-window
 	// even with the allocator's about:blank positional argument
-	options := append(browserCommandOptions(commandPrefix, &command),
+	options := append(browserCommandOptions(commandPrefix, &command, false),
 		chromedp.UserDataDir(profile),
 		chromedp.Flag("no-first-run", true),
 		chromedp.Flag("no-default-browser-check", true),
