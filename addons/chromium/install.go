@@ -221,11 +221,12 @@ func (browser Browser) installExtensions(
 	if err := browser.checkUBlockCapability(ctx, launcher); err != nil {
 		return err
 	}
-	if browser.UBlock.Lite != nil && browser.UBlock.Lite.ShouldInstall() && len(browser.Config.ExternalExtensionDirs(options.Mode)) == 0 {
+	externalDirs := browser.Config.ExternalExtensionDirs(options.Mode)
+	if browser.UBlock.Lite != nil && browser.UBlock.Lite.ShouldInstall() && len(externalDirs) == 0 {
 		return errors.New("ublock.lite installation requires browser.paths.<platform>.external_extension_dirs; alternatively install the rendered managed policy")
 	}
 	excludedIDs := browser.extensionInstallExclusions()
-	if len(browser.Config.ExternalExtensionDirs(options.Mode)) == 0 && browser.Extensions.RequiresExternalDirectory(excludedIDs) {
+	if len(externalDirs) == 0 && browser.Extensions.RequiresExternalDirectory(excludedIDs) {
 		return errors.New("store, CRX and update URL installation requires browser.paths.<platform>.external_extension_dirs")
 	}
 	httpClient, err := browser.extensionHTTPClient(ctx, launcher, excludedIDs)
@@ -245,10 +246,8 @@ func (browser Browser) installExtensions(
 	httpClient.ChromeVersion = chromeVersion
 	gitClient := extensions.GitClient{}
 	result, err := extensions.Install(ctx, extensions.Options{
-		Root: options.Root,
-		ExternalDirs: browser.Config.ExternalExtensionDirs(
-			options.Mode,
-		),
+		Root:                 options.Root,
+		ExternalDirs:         externalDirs,
 		Catalog:              browser.Extensions,
 		ChromeVersion:        chromeVersion,
 		Download:             httpClient.Download,
@@ -286,17 +285,15 @@ func ResolveChromeVersion(
 	if configured != "" {
 		return configured, nil
 	}
-	for _, extension := range chromeStore {
-		if excludedIDs[extension.ID] {
-			continue
-		}
-		version, err := resolveLatest(ctx)
-		if err != nil {
-			return "", err
-		}
-		return version, nil
+	catalog := extensions.Catalog{ChromeStore: chromeStore}
+	if !catalog.RequiresChromeVersion(excludedIDs) {
+		return "", nil
 	}
-	return "", nil
+	version, err := resolveLatest(ctx)
+	if err != nil {
+		return "", err
+	}
+	return version, nil
 }
 
 func (browser Browser) applyInstallSettings(

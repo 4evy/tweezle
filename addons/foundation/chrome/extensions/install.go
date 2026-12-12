@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	fileutil "github.com/4evy/tweezle/internal/file"
+	"github.com/opencontainers/go-digest"
 )
 
 // Chromium 159.0.8154.58 and Helium 0.23.1 share the same Chromium base
@@ -118,7 +119,7 @@ func Install(ctx context.Context, options Options) (Result, error) {
 	if options.Root == "" {
 		return Result{}, errors.New("extension installation root is required")
 	}
-	if options.Download == nil && options.requiresDownload() {
+	if options.Download == nil && options.Catalog.RequiresDownload(options.ExcludedIDs) {
 		return Result{}, errors.New("extension download function is required")
 	}
 	if err := normalizeInstallPaths(&options); err != nil {
@@ -189,15 +190,19 @@ func Install(ctx context.Context, options Options) (Result, error) {
 
 func included[T identifiedCatalogExtension](entries []T, excluded map[string]bool) bool {
 	return slices.ContainsFunc(entries, func(entry T) bool {
-		id, _ := entry.catalogIdentity()
-		return !excluded[id]
+		return !excluded[entry.catalogIdentity().ID]
 	})
 }
 
-func (options Options) requiresDownload() bool {
-	return included(options.Catalog.ChromeStore, options.ExcludedIDs) ||
-		included(options.Catalog.CRX, options.ExcludedIDs) ||
-		included(options.Catalog.ZIP, options.ExcludedIDs)
+// RequiresChromeVersion reports whether a store request needs a product version
+func (catalog Catalog) RequiresChromeVersion(excluded map[string]bool) bool {
+	return included(catalog.ChromeStore, excluded)
+}
+
+// RequiresDownload reports whether Tweezle must fetch artifacts over HTTP
+func (catalog Catalog) RequiresDownload(excluded map[string]bool) bool {
+	return catalog.RequiresChromeVersion(excluded) || included(catalog.CRX, excluded) ||
+		included(catalog.ZIP, excluded)
 }
 
 // LoadedIDs lists catalog entries the launcher loads from unpacked trees
@@ -653,7 +658,7 @@ func (batch *installBatch) installUnpackedExtension(
 	if err != nil {
 		return installedUnpackedExtension{}, err
 	}
-	if !ValidExternalVersion(artifact.Version) || !validHTTPURL(artifact.URL) || !ValidSHA256(artifact.SHA256) {
+	if artifact.validateRelease("ZIP", extension.Name) != nil {
 		return installedUnpackedExtension{}, fmt.Errorf(
 			"%s release metadata is incomplete",
 			extension.Name,
@@ -824,11 +829,7 @@ func resolveReleaseArtifact(
 	extension ZIPExtension,
 ) (ReleaseArtifact, error) {
 	if extension.updatePolicy() == UpdatePolicyPinned {
-		return ReleaseArtifact{
-			Version: extension.Version,
-			URL:     extension.URL,
-			SHA256:  extension.SHA256,
-		}, nil
+		return extension.ReleaseArtifact, nil
 	}
 	if options.ResolveLatestRelease == nil {
 		return ReleaseArtifact{}, errors.New(
@@ -1035,7 +1036,7 @@ func VerifyFileSHA256(path, checksum string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-	verifier := want.Verifier()
+	verifier := digest.NewDigestFromBytes(digest.SHA256, want).Verifier()
 	if _, err := io.Copy(verifier, file); err != nil {
 		return err
 	}

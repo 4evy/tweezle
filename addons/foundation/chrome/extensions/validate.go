@@ -42,39 +42,39 @@ type nonNegativeNetworkSetting struct {
 	value int
 }
 
-type catalogExtensionID struct {
-	id   string
+type identifiedCatalogExtension interface {
+	catalogIdentity() ExtensionIdentity
+}
+
+type catalogEntry struct {
 	kind string
 	name string
 }
 
-type identifiedCatalogExtension interface {
-	catalogIdentity() (string, string)
-}
-
 type catalogValidator struct {
-	errs    []error
-	entries []catalogExtensionID
+	errs       []error
+	seen       map[string]catalogEntry
+	duplicates []error
 }
 
-// Add validates one homogeneous catalog section and records its identities
-// for the cross-section duplicate check. Method-local type parameters let the
-// section declaration remain typed without repeating an iteration per phase.
+// Add checks each section in order, reporting cross-section conflicts last
 func (validator *catalogValidator) Add[T identifiedCatalogExtension](
 	kind string,
 	extensions []T,
 	validate func(T) error,
 ) {
 	for _, extension := range extensions {
-		id, name := extension.catalogIdentity()
-		validator.entries = append(validator.entries, catalogExtensionID{
-			id: id, kind: kind, name: name,
-		})
-		validator.errs = append(validator.errs, validateExtensionFields(
-			kind,
-			name,
-			extensionFieldValidation{name: "ID", valid: ValidExtensionID(id)},
-		))
+		identity := extension.catalogIdentity()
+		if !ValidExtensionID(identity.ID) {
+			validator.errs = append(validator.errs, fmt.Errorf("%s extension %q has an invalid ID", kind, identity.Name))
+		} else if previous, exists := validator.seen[identity.ID]; exists {
+			validator.duplicates = append(validator.duplicates, fmt.Errorf(
+				"extension ID %q is declared more than once (%s %q and %s %q)",
+				identity.ID, previous.kind, previous.name, kind, identity.Name,
+			))
+		} else {
+			validator.seen[identity.ID] = catalogEntry{kind: kind, name: identity.Name}
+		}
 		if validate != nil {
 			validator.errs = append(validator.errs, validate(extension))
 		}
@@ -82,7 +82,7 @@ func (validator *catalogValidator) Add[T identifiedCatalogExtension](
 }
 
 func ValidateCatalog(catalog Catalog) error {
-	validator := catalogValidator{}
+	validator := catalogValidator{seen: map[string]catalogEntry{}}
 	validator.errs = append(validator.errs, validateNetworkConfig(catalog.Network))
 	if len(catalog.ChromeStore) > 0 && !validHTTPURL(catalog.ChromeStoreUpdateURL) {
 		validator.errs = append(
@@ -95,54 +95,19 @@ func ValidateCatalog(catalog Catalog) error {
 	validator.Add("downloaded", catalog.CRX, validateDownloadedExtension)
 	validator.Add("ZIP", catalog.ZIP, validateZIPExtension)
 	validator.Add("Git", catalog.Git, validateGitExtension)
-	validator.errs = append(
-		validator.errs,
-		validateUniqueExtensionIDs(validator.entries),
-	)
+	validator.errs = append(validator.errs, validator.duplicates...)
 	return errors.Join(validator.errs...)
 }
 
-func validateUniqueExtensionIDs(entries []catalogExtensionID) error {
-	var errs []error
-	seen := map[string]catalogExtensionID{}
-	for _, entry := range entries {
-		if !ValidExtensionID(entry.id) {
-			continue
-		}
-		if previous, exists := seen[entry.id]; exists {
-			errs = append(errs, fmt.Errorf(
-				"extension ID %q is declared more than once (%s %q and %s %q)",
-				entry.id,
-				previous.kind,
-				previous.name,
-				entry.kind,
-				entry.name,
-			))
-			continue
-		}
-		seen[entry.id] = entry
-	}
-	return errors.Join(errs...)
-}
-
 func validateUpdateURLExtension(extension UpdateURLExtension) error {
-	return validateExtensionFields(
-		"update URL",
-		extension.Name,
-		extensionFieldValidation{name: "update URL", valid: ValidURL(extension.UpdateURL)},
-	)
+	if !ValidURL(extension.UpdateURL) {
+		return fmt.Errorf("update URL extension %q has an invalid update URL", extension.Name)
+	}
+	return nil
 }
 
 func validateDownloadedExtension(extension DownloadedExtension) error {
-	return validateExtensionFields(
-		"downloaded",
-		extension.Name,
-		extensionFieldValidation{
-			name: "version", valid: ValidExternalVersion(extension.Version),
-		},
-		extensionFieldValidation{name: "URL", valid: validHTTPURL(extension.URL)},
-		extensionFieldValidation{name: "SHA-256", valid: ValidSHA256(extension.SHA256)},
-	)
+	return extension.validateRelease("downloaded", extension.Name)
 }
 
 // ValidateIDAliases verifies source and installed Chromium extension IDs.
@@ -164,20 +129,15 @@ func ValidateIDAliases(aliases map[string]string) error {
 	return errors.Join(errs...)
 }
 
-func validateExtensionFields(
-	kind,
-	name string,
-	fields ...extensionFieldValidation,
-) error {
+func (artifact ReleaseArtifact) validateRelease(kind, name string) error {
 	var errs []error
-	for _, field := range fields {
+	for _, field := range []extensionFieldValidation{
+		{"version", ValidExternalVersion(artifact.Version)},
+		{"URL", validHTTPURL(artifact.URL)},
+		{"SHA-256", ValidSHA256(artifact.SHA256)},
+	} {
 		if !field.valid {
-			errs = append(errs, fmt.Errorf(
-				"%s extension %q has an invalid %s",
-				kind,
-				name,
-				field.name,
-			))
+			errs = append(errs, fmt.Errorf("%s extension %q has an invalid %s", kind, name, field.name))
 		}
 	}
 	return errors.Join(errs...)
@@ -216,7 +176,7 @@ func validateZIPExtension(extension ZIPExtension) error {
 
 func validateLatestReleaseExtension(extension ZIPExtension) error {
 	var errs []error
-	if extension.Version != "" || extension.URL != "" || extension.SHA256 != "" {
+	if extension.ReleaseArtifact != (ReleaseArtifact{}) {
 		errs = append(errs, fmt.Errorf(
 			"latest ZIP extension %q must not set version, URL, or SHA-256 pin fields",
 			extension.Name,
@@ -246,15 +206,7 @@ func validatePinnedReleaseExtension(extension ZIPExtension) error {
 			extension.Name,
 		))
 	}
-	errs = append(errs, validateExtensionFields(
-		"pinned ZIP",
-		extension.Name,
-		extensionFieldValidation{
-			name: "version", valid: ValidExternalVersion(extension.Version),
-		},
-		extensionFieldValidation{name: "URL", valid: validHTTPURL(extension.URL)},
-		extensionFieldValidation{name: "SHA-256", valid: ValidSHA256(extension.SHA256)},
-	))
+	errs = append(errs, extension.validateRelease("pinned ZIP", extension.Name))
 	return errors.Join(errs...)
 }
 
@@ -262,7 +214,7 @@ func (extension ZIPExtension) updatePolicy() UpdatePolicy {
 	if extension.UpdatePolicy != "" {
 		return extension.UpdatePolicy
 	}
-	if extension.Version != "" || extension.URL != "" || extension.SHA256 != "" {
+	if extension.ReleaseArtifact != (ReleaseArtifact{}) {
 		return UpdatePolicyPinned
 	}
 	return UpdatePolicyLatest
@@ -598,18 +550,14 @@ func ValidSHA256(checksum string) bool {
 }
 
 func NormalizeSHA256(checksum string) (string, error) {
-	value, err := parseSHA256(checksum)
-	if err != nil {
-		return "", err
-	}
-	raw, err := hex.DecodeString(value.Encoded())
+	raw, err := parseSHA256(checksum)
 	if err != nil {
 		return "", err
 	}
 	return sha256SRIprefix + base64.StdEncoding.EncodeToString(raw), nil
 }
 
-func parseSHA256(checksum string) (digest.Digest, error) {
+func parseSHA256(checksum string) ([]byte, error) {
 	original := checksum
 	var (
 		raw []byte
@@ -622,7 +570,7 @@ func parseSHA256(checksum string) (digest.Digest, error) {
 		raw, err = hex.DecodeString(checksum)
 	}
 	if err != nil || len(raw) != digest.SHA256.Size() {
-		return "", fmt.Errorf("invalid SHA-256 checksum %q", original)
+		return nil, fmt.Errorf("invalid SHA-256 checksum %q", original)
 	}
-	return digest.NewDigestFromBytes(digest.SHA256, raw), nil
+	return raw, nil
 }

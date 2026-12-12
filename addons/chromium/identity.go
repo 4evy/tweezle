@@ -17,18 +17,8 @@ func (browser Browser) extensionHTTPClient(
 	excludedIDs map[string]bool,
 ) (extensions.HTTPClient, error) {
 	client := browser.Extensions.Network.HTTPClient(os.Getenv(envGitHubToken))
-	var chromeStore, downloads bool
-	for _, entry := range browser.Extensions.ChromeStore {
-		chromeStore = chromeStore || !excludedIDs[entry.ID]
-	}
-	for _, entry := range browser.Extensions.CRX {
-		downloads = downloads || !excludedIDs[entry.ID]
-	}
-	for _, entry := range browser.Extensions.ZIP {
-		downloads = downloads || !excludedIDs[entry.ID]
-	}
-	needsChromeVersion := chromeStore && client.ChromeVersion == ""
-	needsUserAgent := (chromeStore || downloads) && client.UserAgent == ""
+	needsChromeVersion := client.ChromeVersion == "" && browser.Extensions.RequiresChromeVersion(excludedIDs)
+	needsUserAgent := client.UserAgent == "" && browser.Extensions.RequiresDownload(excludedIDs)
 	if !needsChromeVersion && !needsUserAgent {
 		return client, nil
 	}

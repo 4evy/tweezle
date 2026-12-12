@@ -38,8 +38,8 @@ type ExtensionIdentity struct {
 	Name string `toml:"name"`
 }
 
-func (identity ExtensionIdentity) catalogIdentity() (string, string) {
-	return identity.ID, identity.Name
+func (identity ExtensionIdentity) catalogIdentity() ExtensionIdentity {
+	return identity
 }
 
 // NetworkConfig controls artifact resolution and downloads. ChromeVersion is
@@ -73,9 +73,7 @@ type UpdateURLExtension struct {
 // the artifact is exposed to Chromium.
 type DownloadedExtension struct {
 	ExtensionIdentity `toml:",inline"`
-	Version           string `toml:"version"`
-	URL               string `toml:"url"`
-	SHA256            string `toml:"sha256"`
+	ReleaseArtifact   `toml:",inline"`
 }
 
 // ZIPExtension describes an unpacked extension tree delivered in a ZIP. A
@@ -84,14 +82,12 @@ type DownloadedExtension struct {
 type ZIPExtension struct {
 	ExtensionIdentity `toml:",inline"`
 	UpdatePolicy      UpdatePolicy `toml:"update_policy"`
-	Version           string       `toml:"version"`
-	URL               string       `toml:"url"`
-	SHA256            string       `toml:"sha256"`
-	Repository        string       `toml:"repository"`
-	AssetTemplate     string       `toml:"asset_template"`
-	ArchiveRoot       string       `toml:"archive_root"`
-	ManifestKey       string       `toml:"manifest_key"`
-	LoadUnpacked      bool         `toml:"load_unpacked"`
+	ReleaseArtifact   `toml:",inline"`
+	Repository        string `toml:"repository"`
+	AssetTemplate     string `toml:"asset_template"`
+	ArchiveRoot       string `toml:"archive_root"`
+	ManifestKey       string `toml:"manifest_key"`
+	LoadUnpacked      bool   `toml:"load_unpacked"`
 }
 
 // GitHubReleaseExtension is retained as a source-compatible alias for the
@@ -111,9 +107,9 @@ type GitExtension struct {
 }
 
 type ReleaseArtifact struct {
-	Version string
-	URL     string
-	SHA256  string
+	Version string `toml:"version"`
+	URL     string `toml:"url"`
+	SHA256  string `toml:"sha256"`
 }
 
 type DownloadFunc func(ctx context.Context, path, url string) error
