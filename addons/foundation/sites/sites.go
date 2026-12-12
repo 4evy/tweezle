@@ -253,6 +253,11 @@ func (site Site) validate() error {
 			if store.KeyPath != nil && !validKeyPath(store.KeyPath) {
 				errs = append(errs, fmt.Errorf("store %q key_path must be a string or nonempty string array", store.Name))
 			}
+			if store.AutoIncrement && store.KeyPath != nil {
+				if path, ok := store.KeyPath.(string); !ok || path == "" {
+					errs = append(errs, fmt.Errorf("store %q cannot auto-increment an empty or compound key path", store.Name))
+				}
+			}
 			if store.Delete && (len(store.Records) != 0 || len(store.Indexes) != 0 || store.Clear || store.KeyPath != nil || store.AutoIncrement) {
 				errs = append(errs, fmt.Errorf("deleted store %q must not specify data or schema", store.Name))
 			}
@@ -261,11 +266,20 @@ func (site Site) validate() error {
 				if index.Name == "" || indexes[index.Name] || !validKeyPath(index.KeyPath) {
 					errs = append(errs, fmt.Errorf("store %q has an invalid or duplicate index %q", store.Name, index.Name))
 				}
+				if _, single := index.KeyPath.(string); index.MultiEntry && !single {
+					errs = append(errs, fmt.Errorf("index %q cannot combine multi_entry and a compound key path", index.Name))
+				}
 				indexes[index.Name] = true
 			}
 			for _, record := range store.Records {
+				if record.Delete && record.Value != nil {
+					errs = append(errs, fmt.Errorf("deleted record in store %q must not specify a value", store.Name))
+				}
+				if !record.Delete && record.Key != nil && store.KeyPath != nil {
+					errs = append(errs, fmt.Errorf("store %q uses inline keys and cannot accept a separate record key", store.Name))
+				}
 				if (record.Delete && record.Key == nil) || (record.Key != nil && !validKey(record.Key)) {
-					errs = append(errs, fmt.Errorf("store %q record key must be a string, finite number, or array of keys", store.Name))
+					errs = append(errs, fmt.Errorf("store %q record key must be a string, finite number within JavaScript safe integer bounds, or array of keys", store.Name))
 				}
 			}
 		}
@@ -391,7 +405,7 @@ func validKey(value any) bool {
 	case int:
 		return int64(value) >= -maxJavaScriptInteger && int64(value) <= maxJavaScriptInteger
 	case float64:
-		return !math.IsNaN(value) && !math.IsInf(value, 0)
+		return value >= -maxJavaScriptInteger && value <= maxJavaScriptInteger
 	case []any:
 		for _, part := range value {
 			if !validKey(part) {

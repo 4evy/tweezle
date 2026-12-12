@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	goruntime "runtime"
 	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -73,9 +74,6 @@ func evaluateExtensionCommand(ctx context.Context, prefix []string, directory, p
 	if err != nil {
 		return err
 	}
-	if indexedDB == indexedDBLevelDB|indexedDBSQLite {
-		return errors.New("extension has both SQLite and LevelDB IndexedDB stores; refusing to discard either")
-	}
 	var command *exec.Cmd
 	allocatorOptions := append(browserCommandOptions(prefix, &command, false),
 		chromedp.UserDataDir(profile),
@@ -87,14 +85,7 @@ func evaluateExtensionCommand(ctx context.Context, prefix []string, directory, p
 		chromedp.Flag("disable-component-update", true),
 		chromedp.Flag("disable-sync", true),
 	)
-	// Chromium removes the other backend when it opens an IndexedDB bucket
-	// https://chromium.googlesource.com/chromium/src/+/main/content/browser/indexed_db/instance/bucket_context.cc
-	switch indexedDB {
-	case indexedDBSQLite:
-		allocatorOptions = append(allocatorOptions, chromedp.Flag("enable-features", "IdbSqliteBackingStore"))
-	case indexedDBLevelDB:
-		allocatorOptions = append(allocatorOptions, chromedp.Flag("disable-features", "IdbSqliteBackingStore,IdbSqliteOnDiskRollout"))
-	}
+	allocatorOptions = append(allocatorOptions, storageFeatures(indexedDB, 0)...)
 	if directory != "" {
 		allocatorOptions = append(allocatorOptions, chromedp.Flag("load-extension", directory), chromedp.Flag("disable-extensions-except", directory))
 	}
@@ -135,14 +126,39 @@ func evaluateExtensionCommand(ctx context.Context, prefix []string, directory, p
 	if err := closeTemporaryBrowser(ctx, browserCtx, stopAllocator, command); err != nil {
 		return err
 	}
-	if indexedDB != 0 {
-		after, err := extensionIndexedDBBackend(directoryProfile, id)
-		if err != nil {
-			return err
-		}
-		if after&^indexedDB != 0 {
-			return errors.New("temporary browser changed the extension IndexedDB backend")
-		}
+	after, err := extensionIndexedDBBackend(directoryProfile, id)
+	if err != nil {
+		return err
+	}
+	if indexedDB != 0 && after != indexedDB {
+		return errors.New("temporary browser removed or changed the extension IndexedDB backend")
 	}
 	return nil
+}
+
+// Chromium removes the other backend when it opens an IndexedDB bucket
+// https://chromium.googlesource.com/chromium/src/+/main/content/browser/indexed_db/instance/bucket_context.cc
+// Combine feature names because repeated switches replace earlier values
+func storageFeatures(indexed indexedDBBackend, local localStorageBackend) []chromedp.ExecAllocatorOption {
+	var enabled, disabled []string
+	switch indexed {
+	case indexedDBSQLite:
+		enabled = append(enabled, "IdbSqliteBackingStore")
+	case indexedDBLevelDB:
+		disabled = append(disabled, "IdbSqliteBackingStore", "IdbSqliteOnDiskRollout")
+	}
+	switch local {
+	case localStorageSQLite:
+		enabled = append(enabled, "DomStorageSqlite")
+	case localStorageLevelDB:
+		disabled = append(disabled, "DomStorageSqlite", "DomStorageSqliteMigration", "DomStorageSqliteNewDatabases")
+	}
+	var options []chromedp.ExecAllocatorOption
+	if len(enabled) > 0 {
+		options = append(options, chromedp.Flag("enable-features", strings.Join(enabled, ",")))
+	}
+	if len(disabled) > 0 {
+		options = append(options, chromedp.Flag("disable-features", strings.Join(disabled, ",")))
+	}
+	return options
 }

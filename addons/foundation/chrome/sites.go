@@ -36,9 +36,10 @@ type siteCookieResult struct {
 
 // PreparedSite is the validated configuration and loaded inputs for one site
 type PreparedSite struct {
-	config sites.Site
-	script string
-	input  map[string]any
+	config          sites.Site
+	indexedDBOrigin string
+	script          string
+	input           map[string]any
 }
 
 // PrepareSites loads every site's inputs before any profile is changed
@@ -53,8 +54,33 @@ func PrepareSites(configs []sites.Site) ([]PreparedSite, error) {
 			return nil, fmt.Errorf("load inputs for site %s: %w", config.Origin, err)
 		}
 		entries[i] = PreparedSite{config: config, script: script, input: input}
+		if config.Script != "" || len(config.IndexedDB) > 0 {
+			address, err := url.Parse(config.Origin)
+			if err != nil {
+				return nil, err
+			}
+			port := address.Port()
+			if port == "" {
+				port = "0"
+			}
+			host := address.Hostname()
+			if strings.Contains(host, ":") {
+				host = "[" + strings.ReplaceAll(host, ":", "_") + "]"
+			}
+			entries[i].indexedDBOrigin = address.Scheme + "_" + host + "_" + port
+		}
 	}
 	return entries, nil
+}
+
+// IndexedDBPaths returns LevelDB, blobs and SQLite for this exact origin
+// Bundled extensions may open their own databases even with extensions disabled
+func (entry PreparedSite) IndexedDBPaths() []string {
+	if entry.indexedDBOrigin == "" {
+		return nil
+	}
+	level, blob, sqlite := indexedDBPaths(entry.indexedDBOrigin)
+	return []string{level, blob, sqlite}
 }
 
 type localStorageBackend uint8
@@ -103,6 +129,21 @@ func EvaluateSitesCommand(ctx context.Context, prefix []string, root string, ent
 	if err != nil {
 		return err
 	}
+	if backend == localStorageLevelDB|localStorageSQLite {
+		return errors.New("profile has both SQLite and LevelDB LocalStorage stores")
+	}
+	before := make([]indexedDBBackend, len(entries))
+	var indexed indexedDBBackend
+	for i, entry := range entries {
+		if entry.indexedDBOrigin == "" {
+			continue
+		}
+		before[i], err = indexedDBStore(profile, entry.indexedDBOrigin)
+		if err != nil {
+			return err
+		}
+		indexed |= before[i]
+	}
 	var command *exec.Cmd
 	proxy, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -144,13 +185,7 @@ func EvaluateSitesCommand(ctx context.Context, prefix []string, root string, ent
 		chromedp.Flag("host-resolver-rules", "MAP * ~NOTFOUND"),
 		chromedp.Flag("disable-quic", true),
 	)
-	switch {
-	case backend&localStorageSQLite != 0:
-		allocatorOptions = append(allocatorOptions, chromedp.Flag("enable-features", "DomStorageSqlite"))
-	case backend&localStorageLevelDB != 0:
-		allocatorOptions = append(allocatorOptions, chromedp.Flag("disable-features",
-			"DomStorageSqlite,DomStorageSqliteMigration,DomStorageSqliteNewDatabases"))
-	}
+	allocatorOptions = append(allocatorOptions, storageFeatures(indexed, backend)...)
 	allocatorCtx, stopAllocator := chromedp.NewExecAllocator(ctx, allocatorOptions...)
 	browserCtx, stopBrowser := chromedp.NewContext(allocatorCtx)
 	defer func() {
@@ -249,8 +284,26 @@ func EvaluateSitesCommand(ctx context.Context, prefix []string, root string, ent
 		if err != nil {
 			return err
 		}
-		if after&^backend != 0 {
+		if after != backend {
 			return errors.New("temporary browser changed the LocalStorage backend")
+		}
+	}
+	for i, entry := range entries {
+		if entry.indexedDBOrigin == "" {
+			continue
+		}
+		after, err := indexedDBStore(profile, entry.indexedDBOrigin)
+		if err != nil {
+			return err
+		}
+		site := entry.config
+		if after == 0 && (site.Script != "" || slices.ContainsFunc(site.IndexedDB, func(database sites.Database) bool {
+			return database.Delete
+		})) {
+			continue
+		}
+		if before[i] != 0 && after != before[i] {
+			return fmt.Errorf("temporary browser removed or changed the IndexedDB backend for %s", site.Origin)
 		}
 	}
 	return nil

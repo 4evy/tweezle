@@ -103,16 +103,11 @@ func ApplyWithRuntime(ctx context.Context, options ApplyOptions, checkProfile fu
 		return err
 	}
 	defer stage.Remove()
-	// Opening a copy alone would bypass locks held on the real stores
-	for _, path := range paths {
-		lock, err := reserveExistingStore(filepath.Join(options.ProfileDir, path))
-		if err != nil {
-			return fmt.Errorf("lock storage %s: %w", path, err)
-		}
-		if lock != nil {
-			defer func() { _ = lock.Close() }()
-		}
+	release, err := ReserveLevelDBs(options.ProfileDir, paths)
+	if err != nil {
+		return err
 	}
+	defer release()
 	for _, plan := range plans {
 		if err := ctx.Err(); err != nil {
 			return err

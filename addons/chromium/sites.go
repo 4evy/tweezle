@@ -13,6 +13,7 @@ import (
 	"time"
 
 	foundation "github.com/4evy/tweezle/addons/foundation/chrome"
+	"github.com/4evy/tweezle/addons/foundation/chrome/storage"
 	"github.com/4evy/tweezle/addons/foundation/sites"
 	"github.com/4evy/tweezle/internal/profilestage"
 	xdgdirs "github.com/4evy/tweezle/internal/xdg"
@@ -30,7 +31,7 @@ var siteCookieStoragePaths = []string{
 }
 
 var siteQuotaStoragePaths = []string{
-	"IndexedDB", "Service Worker/CacheStorage", "WebStorage",
+	"Service Worker/CacheStorage", "WebStorage",
 	"QuotaManager", "QuotaManager-journal", "QuotaManager-wal", "QuotaManager-shm",
 }
 
@@ -63,11 +64,26 @@ func (browser Browser) applySites(ctx context.Context, options ApplyOptions, ent
 		return err
 	}
 	paths := siteStoragePaths(browser.Config.Sites)
+	var levelDBs []string
+	if slices.Contains(paths, "Local Storage") {
+		levelDBs = append(levelDBs, filepath.Join("Local Storage", "leveldb"))
+	}
+	for _, entry := range entries {
+		if stores := entry.IndexedDBPaths(); len(stores) > 0 {
+			paths = append(paths, stores...)
+			levelDBs = append(levelDBs, stores[0])
+		}
+	}
 	stage, err := profilestage.New(options.ProfileDir, paths)
 	if err != nil {
 		return err
 	}
 	defer stage.Remove()
+	release, err := storage.ReserveLevelDBs(options.ProfileDir, levelDBs)
+	if err != nil {
+		return fmt.Errorf("site storage is unavailable; close the browser and retry: %w", err)
+	}
+	defer release()
 	root := stage.Root()
 	var originalState *os.Root
 	var state []byte

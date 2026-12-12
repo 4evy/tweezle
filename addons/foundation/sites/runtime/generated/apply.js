@@ -32,25 +32,34 @@ function applyStoreSchema(db, upgrade, settings) {
     }
   }
 }
-async function openDatabase(settings) {
+async function applyDatabase(settings) {
   const request = settings.version
     ? indexedDB.open(settings.name, settings.version)
     : indexedDB.open(settings.name);
+  const stores = settings.stores ?? [];
+  let upgraded = false;
   let upgradeError;
   request.onupgradeneeded = () => {
     const upgrade = request.transaction;
     if (!upgrade) throw new Error("Missing IndexedDB upgrade transaction");
     try {
-      for (const store of settings.stores ?? [])
+      for (const store of stores)
         applyStoreSchema(request.result, upgrade, store);
+      applyRecords(upgrade, stores);
+      upgraded = true;
     } catch (error) {
       upgradeError = error;
       upgrade.abort();
     }
   };
-  return requestResult(request).catch((error) => {
+  const db = await requestResult(request).catch((error) => {
     throw upgradeError ?? error;
   });
+  try {
+    if (!upgraded) await updateStores(db, stores);
+  } finally {
+    db.close();
+  }
 }
 function validateStoreSchema(store, settings) {
   if (
@@ -78,26 +87,38 @@ function validateStoreSchema(store, settings) {
     }
   }
 }
-async function applyStore(db, settings) {
-  if (settings.delete) {
-    if (db.objectStoreNames.contains(settings.name)) {
+// Keep schema changes and their records in the same upgrade transaction.
+// Without an upgrade, use one transaction across all selected stores
+async function updateStores(db, stores) {
+  const names = [];
+  for (const settings of stores) {
+    const exists = db.objectStoreNames.contains(settings.name);
+    if (settings.delete ? exists : !exists) {
+      const action = settings.delete ? "Deleting" : "Creating";
       throw new Error(
-        `Deleting store ${settings.name} requires a higher database version`,
+        `${action} store ${settings.name} requires a higher database version`,
       );
     }
-    return;
+    if (!settings.delete) names.push(settings.name);
   }
-  if (!db.objectStoreNames.contains(settings.name)) {
-    throw new Error(
-      `Creating store ${settings.name} requires a higher database version`,
-    );
-  }
-  const tx = db.transaction(settings.name, "readwrite");
+  if (names.length === 0) return;
+  const tx = db.transaction(names, "readwrite");
   const { promise: complete, resolve, reject } = Promise.withResolvers();
   tx.oncomplete = () => resolve();
   tx.onabort = () =>
     reject(tx.error ?? new Error("IndexedDB transaction aborted"));
   try {
+    applyRecords(tx, stores);
+  } catch (error) {
+    tx.abort();
+    await complete.catch(() => {});
+    throw error;
+  }
+  await complete;
+}
+function applyRecords(tx, stores) {
+  for (const settings of stores) {
+    if (settings.delete) continue;
     const store = tx.objectStore(settings.name);
     validateStoreSchema(store, settings);
     if (settings.clear) store.clear();
@@ -106,15 +127,19 @@ async function applyStore(db, settings) {
         if (record.key === undefined)
           throw new Error("Deleting a record requires a key");
         store.delete(record.key);
-      } else if (record.key === undefined) store.put(record.value);
-      else store.put(record.value, record.key);
+      } else if (record.key === undefined) {
+        if (store.keyPath === null && !store.autoIncrement)
+          throw new Error(
+            `Store ${settings.name} requires an explicit record key`,
+          );
+        store.put(record.value);
+      } else {
+        if (store.keyPath !== null)
+          throw new Error(`Store ${settings.name} uses inline keys`);
+        store.put(record.value, record.key);
+      }
     }
-  } catch (error) {
-    tx.abort();
-    await complete.catch(() => {});
-    throw error;
   }
-  await complete;
 }
 // Native transactions preserve key encodings, indexes, and structured clone
 // values without depending on either engine's private on-disk representation
@@ -132,11 +157,6 @@ async function applySite(input) {
       await requestResult(indexedDB.deleteDatabase(database.name));
       continue;
     }
-    const db = await openDatabase(database);
-    try {
-      for (const store of database.stores ?? []) await applyStore(db, store);
-    } finally {
-      db.close();
-    }
+    await applyDatabase(database);
   }
 }

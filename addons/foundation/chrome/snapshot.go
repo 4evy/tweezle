@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/4evy/tweezle/addons/foundation/chrome/extensions"
 	"github.com/4evy/tweezle/internal/profilestage"
@@ -13,7 +14,10 @@ import (
 const extensionStageProfile = "Default"
 
 func extensionIndexedDBPaths(id string) (levelDB, blob, sqlite string) {
-	origin := "chrome-extension_" + id + "_0"
+	return indexedDBPaths("chrome-extension_" + id + "_0")
+}
+
+func indexedDBPaths(origin string) (levelDB, blob, sqlite string) {
 	// SQLite uses the bare serialized origin directory, including sidecars
 	// https://chromium.googlesource.com/chromium/src/+/main/content/browser/indexed_db/file_path_util.cc
 	return filepath.Join("IndexedDB", origin+".indexeddb.leveldb"),
@@ -28,26 +32,57 @@ const (
 	indexedDBSQLite
 )
 
-func extensionIndexedDBBackend(profile, id string) (indexedDBBackend, error) {
-	levelDB, _, sqlite := extensionIndexedDBPaths(id)
+// A profile can have different backends for different origins, but Chromium
+// can discard one if both exist for the same origin. Blobs belong to LevelDB
+func indexedDBStore(profile, origin string) (indexedDBBackend, error) {
+	level, blob, sqlite := indexedDBPaths(origin)
 	var backend indexedDBBackend
-	for _, store := range [...]struct {
-		path string
-		kind indexedDBBackend
-	}{{levelDB, indexedDBLevelDB}, {sqlite, indexedDBSQLite}} {
-		entries, err := os.ReadDir(filepath.Join(profile, store.path))
+	for _, name := range []string{level, blob, sqlite} {
+		path := filepath.Join(profile, name)
+		files, err := os.ReadDir(path)
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return 0, err
 		}
-		if len(entries) != 0 {
-			backend |= store.kind
+		if len(files) == 0 {
+			continue
+		}
+		switch name {
+		case level:
+			current, err := os.ReadFile(filepath.Join(path, "CURRENT"))
+			manifest := strings.TrimSuffix(string(current), "\n")
+			if err != nil || !strings.HasPrefix(manifest, "MANIFEST-") || filepath.Base(manifest) != manifest {
+				return 0, fmt.Errorf("incomplete IndexedDB LevelDB store %s: missing or invalid CURRENT", name)
+			}
+			info, err := os.Lstat(filepath.Join(path, manifest))
+			if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+				return 0, fmt.Errorf("incomplete IndexedDB LevelDB store %s: missing or invalid manifest", name)
+			}
+			backend = indexedDBLevelDB
+		case blob:
+			if backend != indexedDBLevelDB {
+				return 0, fmt.Errorf("IndexedDB blobs for %s have no matching LevelDB store", origin)
+			}
+		case sqlite:
+			if backend != 0 {
+				return 0, fmt.Errorf("%s has both SQLite and LevelDB IndexedDB stores; refusing to discard either", origin)
+			}
+			backend = indexedDBSQLite
 		}
 	}
 	return backend, nil
 }
 
+func extensionIndexedDBBackend(profile, id string) (indexedDBBackend, error) {
+	if !extensions.ValidExtensionID(id) {
+		return 0, fmt.Errorf("invalid extension ID %q", id)
+	}
+	return indexedDBStore(profile, "chrome-extension_"+id+"_0")
+}
+
 type extensionStorageStage struct {
 	stage   *profilestage.Stage
+	id      string
+	backend indexedDBBackend
 	profile string
 	root    string
 	paths   []string
@@ -70,9 +105,14 @@ func stageExtensionStorage(profile, id string) (*extensionStorageStage, error) {
 	if err := EnsureProfileNotRunning(profile); err != nil {
 		return nil, err
 	}
-	stage := &extensionStorageStage{profile: profile, paths: ExtensionStoragePaths(id)}
+	stage := &extensionStorageStage{id: id, profile: profile, paths: ExtensionStoragePaths(id)}
 	snapshot, err := profilestage.NewDirectoryStores(profile, stage.paths, extensionStageProfile)
 	if err != nil {
+		return nil, err
+	}
+	stage.backend, err = extensionIndexedDBBackend(snapshot.Directory(), id)
+	if err != nil {
+		snapshot.Remove()
 		return nil, err
 	}
 	stage.stage = snapshot
@@ -87,6 +127,13 @@ func (stage *extensionStorageStage) remove() {
 func (stage *extensionStorageStage) commit(profile string, checks ...func(string) error) error {
 	if filepath.Clean(profile) != filepath.Clean(stage.profile) {
 		return fmt.Errorf("extension storage stage belongs to %s, not %s", stage.profile, profile)
+	}
+	after, err := extensionIndexedDBBackend(stage.stage.Directory(), stage.id)
+	if err != nil {
+		return err
+	}
+	if stage.backend != 0 && after != stage.backend {
+		return errors.New("temporary browser removed or changed the extension IndexedDB backend")
 	}
 	return stage.stage.Commit(func() error {
 		if len(checks) == 0 {

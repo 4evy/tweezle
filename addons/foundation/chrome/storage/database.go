@@ -167,6 +167,28 @@ func withStorageMode(profileDir, area, extensionID string, readOnly bool, operat
 	return operation(database)
 }
 
+// ReserveLevelDBs holds existing Chromium LOCK files until a staged update
+// finishes. Call after staging has verified the paths and rejected symlinks
+func ReserveLevelDBs(profile string, paths []string) (func(), error) {
+	var locks []*os.File
+	release := func() {
+		for _, lock := range locks {
+			_ = lock.Close()
+		}
+	}
+	for _, path := range paths {
+		lock, err := reserveExistingStore(filepath.Join(profile, path))
+		if err != nil {
+			release()
+			return nil, fmt.Errorf("lock storage %s: %w", path, err)
+		}
+		if lock != nil {
+			locks = append(locks, lock)
+		}
+	}
+	return release, nil
+}
+
 func reserveExistingStore(path string) (*os.File, error) {
 	lock, err := lockChromiumLevelDB(path, true, true)
 	if errors.Is(err, os.ErrNotExist) {
