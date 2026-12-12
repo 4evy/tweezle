@@ -29,6 +29,17 @@ centeredUrlbar = true
 showWorkspaceNameOnToolbar = true
 closePopupAfterClick = true
 
+# [firefox.floorp.workspace_backup]
+# enabled = true
+# intervalMinutes = 15
+# retentionDays = 7
+
+# [firefox.floorp.tab_auto_unload]
+# enabled = true
+# memoryThresholdMB = 2048
+# minInactiveMinutes = 10
+# excludePatterns = ["*://example.org/*"]
+
 [firefox.floorp.sidebar]
 overlay = true
 openOnHover = true

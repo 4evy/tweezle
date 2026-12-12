@@ -15,21 +15,23 @@ var embeddedMetadata []byte
 var catalog = settings.LoadCompiled(embeddedMetadata)
 
 type Config struct {
-	Preferences    map[string]any   `toml:"preferences"`
-	Design         map[string]any   `toml:"design"`
-	Sidebar        map[string]any   `toml:"sidebar"`
-	Panels         []map[string]any `toml:"panels"`
-	Keyboard       map[string]any   `toml:"keyboard"`
-	Gestures       map[string]any   `toml:"gestures"`
-	Workspaces     map[string]any   `toml:"workspaces"`
-	WorkspaceData  map[string]any   `toml:"workspace_data"`
-	PWA            map[string]any   `toml:"pwa"`
-	SplitView      map[string]any   `toml:"split_view"`
-	PaneSizes      map[string]any   `toml:"pane_sizes"`
-	ContextMenu    map[string]any   `toml:"context_menu"`
-	NewTab         map[string]any   `toml:"newtab"`
-	Memory         map[string]any   `toml:"memory"`
-	CommandPalette map[string]any   `toml:"command_palette"`
+	Preferences     map[string]any   `toml:"preferences"`
+	Design          map[string]any   `toml:"design"`
+	Sidebar         map[string]any   `toml:"sidebar"`
+	Panels          []map[string]any `toml:"panels"`
+	Keyboard        map[string]any   `toml:"keyboard"`
+	Gestures        map[string]any   `toml:"gestures"`
+	Workspaces      map[string]any   `toml:"workspaces"`
+	WorkspaceData   map[string]any   `toml:"workspace_data"`
+	PWA             map[string]any   `toml:"pwa"`
+	SplitView       map[string]any   `toml:"split_view"`
+	PaneSizes       map[string]any   `toml:"pane_sizes"`
+	ContextMenu     map[string]any   `toml:"context_menu"`
+	NewTab          map[string]any   `toml:"newtab"`
+	Memory          map[string]any   `toml:"memory"`
+	TabAutoUnload   map[string]any   `toml:"tab_auto_unload"`
+	WorkspaceBackup map[string]any   `toml:"workspace_backup"`
+	CommandPalette  map[string]any   `toml:"command_palette"`
 }
 
 func Addon() firefox.ProviderAddon { return firefox.NewProviderAddon[Config]("floorp") }
@@ -55,6 +57,7 @@ func (config Config) values() (map[string]any, error) {
 		}
 	}
 	for name, patch := range map[string]map[string]any{
+		autoUnloadPreference: config.TabAutoUnload, "floorp.workspaces.backup.config": config.WorkspaceBackup,
 		"floorp.design.configs": config.Design, "floorp.panelSidebar.config": config.Sidebar,
 		"floorp.keyboardshortcut.config": keyboard, "floorp.mousegesture.config": config.Gestures,
 		"floorp.workspaces.v4.config": config.Workspaces, "floorp.workspaces.v4.store": config.WorkspaceData,
@@ -84,6 +87,9 @@ func (config Config) values() (map[string]any, error) {
 		}
 		values[name] = value
 	}
+	if _, configured := values[autoUnloadPreference]; configured && values[legacyExclusionPreference] != nil {
+		return nil, fmt.Errorf("%s conflicts with %s", autoUnloadPreference, legacyExclusionPreference)
+	}
 	return values, nil
 }
 func (config Config) Validate() error {
@@ -100,6 +106,12 @@ func (config Config) Prepare(profile firefox.Profile) (firefox.Contribution, err
 	}
 	if _, configured := values[workspaceStorePreference]; configured {
 		profile, err = workspaceProfile(profile)
+		if err != nil {
+			return firefox.Contribution{}, err
+		}
+	}
+	if patch, ok := values[autoUnloadPreference].(map[string]any); ok && patch["excludePatterns"] == nil {
+		values[autoUnloadPreference], err = withLegacyExclusions(profile, patch)
 		if err != nil {
 			return firefox.Contribution{}, err
 		}

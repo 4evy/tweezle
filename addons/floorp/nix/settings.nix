@@ -42,6 +42,8 @@ in
   pane_sizes = feature "floorp.splitView.paneSizes";
   context_menu = feature "floorp.contextMenu.config";
   newtab = feature "floorp.newtab.configs";
+  tab_auto_unload = feature "floorp.tabs.autoUnload";
+  workspace_backup = feature "floorp.workspaces.backup.config";
   memory = feature "floorp.memory.idleReclaim";
   command_palette = schema.optionalSubmodule (lib.attrsets.mapAttrs'
     (

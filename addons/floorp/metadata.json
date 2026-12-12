@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/Floorp-Projects/Floorp",
-  "revision": "9e6b24e5fd561250ab04a011b70ee0b1280b1adc",
+  "revision": "b559d2cbb537944ddde3ef2ce03985f00c44d809",
   "preferences": {
     "app.feedback.baseURL": {
       "type": "string",
@@ -10,11 +10,31 @@
       "type": "boolean",
       "source": "static/gecko/pref/override.ini"
     },
+    "breakpad.reportURL": {
+      "type": "string",
+      "source": "static/gecko/pref/override.ini"
+    },
+    "browser.crashReports.unsubmittedCheck.autoSubmit2": {
+      "type": "boolean",
+      "source": "static/gecko/pref/override.ini"
+    },
+    "browser.crashReports.unsubmittedCheck.enabled": {
+      "type": "boolean",
+      "source": "static/gecko/pref/override.ini"
+    },
     "browser.link.open_newwindow": {
       "type": "integer",
       "source": "browser-features/pages-settings/src/app/design/tabWindowBehavior.ts"
     },
     "browser.newtabpage.activity-stream.nova.enabled": {
+      "type": "boolean",
+      "source": "static/gecko/pref/override.ini"
+    },
+    "browser.newtabpage.activity-stream.showSponsoredTopSites": {
+      "type": "boolean",
+      "source": "static/gecko/pref/override.ini"
+    },
+    "browser.newtabpage.activity-stream.unifiedAds.tiles.enabled": {
       "type": "boolean",
       "source": "static/gecko/pref/override.ini"
     },
@@ -72,6 +92,10 @@
     },
     "browser.toolbars.bookmarks.visibility": {
       "type": "string",
+      "source": "static/gecko/pref/override.ini"
+    },
+    "browser.topsites.contile.enabled": {
+      "type": "boolean",
       "source": "static/gecko/pref/override.ini"
     },
     "browser.urlbar.update2.engineAliasRefresh": {
@@ -1246,6 +1270,33 @@
         "gridRowRatio": 0.5
       }
     },
+    "floorp.tabs.autoUnload": {
+      "type": "json",
+      "source": "browser-features/chrome/common/tab-auto-unload/types.ts",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "memoryThresholdMB": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minInactiveMinutes": {
+            "type": "number",
+            "minimum": 1
+          },
+          "excludePatterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "floorp.tabs.hoverReload.enabled": {
       "type": "boolean",
       "source": "static/gecko/pref/override.ini"
@@ -1260,7 +1311,7 @@
     },
     "floorp.tabs.sleep.exclusion": {
       "type": "string",
-      "source": "browser-features/pages-settings/src/app/design/dataManager.ts"
+      "source": "browser-features/chrome/common/tab-auto-unload/types.ts"
     },
     "floorp.tabscroll.enable": {
       "type": "boolean",
@@ -1285,6 +1336,38 @@
     "floorp.titlebar.favicon.color": {
       "type": "boolean",
       "source": "browser-features/chrome/common/designs/configs.ts"
+    },
+    "floorp.workspaces.backup.config": {
+      "type": "json",
+      "source": "browser-features/chrome/common/workspaces/utils/backup-types.ts",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "intervalMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "retentionDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "maxPreRestoreBackups": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "floorp.workspaces.containerSync.enabled": {
+      "type": "boolean",
+      "source": "static/gecko/pref/override.ini"
     },
     "floorp.workspaces.enabled": {
       "type": "boolean",
@@ -1374,6 +1457,10 @@
       "source": "static/gecko/pref/override.ini"
     },
     "privacy.userContext.ui.enabled": {
+      "type": "boolean",
+      "source": "static/gecko/pref/override.ini"
+    },
+    "services.sync.engine.floorp-workspaces": {
       "type": "boolean",
       "source": "static/gecko/pref/override.ini"
     },

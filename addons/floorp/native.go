@@ -18,7 +18,7 @@ const workspaceStorePreference = "floorp.workspaces.v4.store"
 // Floorp's runtime serializes its Map as [ID, workspace] pairs, despite the
 // record type in utils/type.ts. Convert to an object while merging our keyed
 // configuration, then restore the native representation before writing
-// https://github.com/Floorp-Projects/Floorp/blob/9e6b24e5fd561250ab04a011b70ee0b1280b1adc/browser-features/chrome/common/workspaces/data/data.ts
+// https://redirect.github.com/Floorp-Projects/Floorp/blob/v12.21.5/browser-features/chrome/common/workspaces/data/data.ts
 func workspaceProfile(profile firefox.Profile) (firefox.Profile, error) {
 	raw, present := profile.Preferences[workspaceStorePreference]
 	if !present {
@@ -180,4 +180,46 @@ func allowNativeFields(value any) {
 			allowNativeFields(item)
 		}
 	}
+}
+
+const (
+	autoUnloadPreference      = "floorp.tabs.autoUnload"
+	legacyExclusionPreference = "floorp.tabs.sleep.exclusion"
+)
+
+// Floorp falls back to legacy substring globs only until the first write of
+// autoUnload. Preserve those exclusions when applying a partial configuration
+func withLegacyExclusions(profile firefox.Profile, patch map[string]any) (map[string]any, error) {
+	if raw, ok := profile.Preferences[autoUnloadPreference]; ok && raw != "" {
+		return patch, nil
+	}
+	text, _ := profile.Preferences[legacyExclusionPreference].(string)
+	if text == "" {
+		return patch, nil
+	}
+	var legacy struct {
+		Enabled  *bool    `json:"enabled"`
+		Patterns []string `json:"patterns"`
+	}
+	if err := json.Unmarshal([]byte(text), &legacy); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", legacyExclusionPreference, err)
+	}
+	if legacy.Enabled != nil && !*legacy.Enabled {
+		return patch, nil
+	}
+	seen := map[string]bool{}
+	var patterns []string
+	for _, pattern := range legacy.Patterns {
+		pattern = strings.TrimSpace(pattern)
+		if pattern != "" && !seen[pattern] {
+			patterns = append(patterns, "*"+pattern+"*")
+			seen[pattern] = true
+		}
+	}
+	if len(patterns) == 0 {
+		return patch, nil
+	}
+	patch = maps.Clone(patch)
+	patch["excludePatterns"] = patterns
+	return patch, nil
 }
