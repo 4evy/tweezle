@@ -1,6 +1,7 @@
 package chromium
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -31,7 +32,7 @@ func (browser Browser) installLinux(ctx context.Context, options *InstallOptions
 	if browser.Config.Linux.Flatpak.AppID != "" {
 		return browser.installFlatpak(ctx, options)
 	}
-	appDir := browser.linuxAppDir(options)
+	appDir := browser.Config.Linux.appDir(options.AppDir, options.Root)
 	dataHome := xdgdirs.Current().DataHome
 	if err := ensureDirectories(
 		filepath.Join(dataHome, linuxApplicationsDir),
@@ -72,14 +73,11 @@ func RemoveLinuxQtShim(appDir string) error {
 	return nil
 }
 
-func (browser Browser) linuxAppDir(options *InstallOptions) string {
-	if options.AppDir != "" {
-		return options.AppDir
+func (config LinuxConfig) appDir(override, root string) string {
+	if override != "" {
+		return override
 	}
-	if configured := expandPathTemplate(browser.Config.Linux.AppDir); configured != "" {
-		return configured
-	}
-	return filepath.Join(options.Root, linuxFallbackAppDir)
+	return cmp.Or(expandPathTemplate(config.AppDir), filepath.Join(root, linuxFallbackAppDir))
 }
 
 func ensureDirectories(directories ...string) error {

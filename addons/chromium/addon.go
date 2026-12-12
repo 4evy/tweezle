@@ -85,27 +85,9 @@ func (module Module) Run(ctx context.Context, operation any) (bool, error) {
 			LauncherExecutable: options.LauncherExecutable,
 		})
 	case tweezle.ProfileOptions:
-		input, err := decodeOperationInput(options.Input)
-		if err != nil {
-			return true, err
-		}
-		return module.Run(ctx, ProfileOptions{
-			ExtensionRoot: options.ExtensionRoot,
-			ProfileDir:    options.ProfileDir,
-			Settings:      options.Settings,
-			Input:         input,
-		})
+		return true, module.apply(ctx, options.ApplyOptions, Browser.ApplyProfileSettings)
 	case tweezle.StorageOptions:
-		input, err := decodeOperationInput(options.Input)
-		if err != nil {
-			return true, err
-		}
-		return module.Run(ctx, StorageOptions{
-			ExtensionRoot: options.ExtensionRoot,
-			ProfileDir:    options.ProfileDir,
-			Settings:      options.Settings,
-			Input:         input,
-		})
+		return true, module.apply(ctx, options.ApplyOptions, Browser.ApplyExtensionSettings)
 	case InstallOptions:
 		config := module.Config.withProfileDir(options.ProfileDir)
 		if options.AppDir != "" {
@@ -118,17 +100,9 @@ func (module Module) Run(ctx context.Context, operation any) (bool, error) {
 		}
 		return true, instance.Install(ctx, options)
 	case ProfileOptions:
-		instance, err := New(module.Config.withProfileDir(options.ProfileDir))
-		if err != nil {
-			return true, err
-		}
-		return true, instance.ApplyProfileSettings(ctx, options.ApplyOptions)
+		return true, module.applyToBrowser(ctx, options.ApplyOptions, Browser.ApplyProfileSettings)
 	case StorageOptions:
-		instance, err := New(module.Config.withProfileDir(options.ProfileDir))
-		if err != nil {
-			return true, err
-		}
-		return true, instance.ApplyExtensionSettings(ctx, options.ApplyOptions)
+		return true, module.applyToBrowser(ctx, options.ApplyOptions, Browser.ApplyExtensionSettings)
 	case PolicyOptions:
 		if options.Writer == nil {
 			return true, errors.New("managed policy writer is required")
@@ -141,6 +115,29 @@ func (module Module) Run(ctx context.Context, operation any) (bool, error) {
 	default:
 		return false, nil
 	}
+}
+
+type applyOperation func(Browser, context.Context, ApplyOptions) error
+
+func (module Module) apply(ctx context.Context, options tweezle.ApplyOptions, run applyOperation) error {
+	input, err := decodeOperationInput(options.Input)
+	if err != nil {
+		return err
+	}
+	return module.applyToBrowser(ctx, ApplyOptions{
+		ExtensionRoot: options.ExtensionRoot,
+		ProfileDir:    options.ProfileDir,
+		Settings:      options.Settings,
+		Input:         input,
+	}, run)
+}
+
+func (module Module) applyToBrowser(ctx context.Context, options ApplyOptions, run applyOperation) error {
+	instance, err := New(module.Config.withProfileDir(options.ProfileDir))
+	if err != nil {
+		return err
+	}
+	return run(instance, ctx, options)
 }
 
 // Runtime profile overrides must also reach providers that inspect Local State

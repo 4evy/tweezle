@@ -1,11 +1,10 @@
 package chromium
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 
@@ -83,9 +82,7 @@ func (browser Browser) uBlockStorageSources(options ApplyOptions) ([]SettingsSou
 		return nil, err
 	}
 	id := browser.UBlock.Lite.InstalledID()
-	if alias := options.ExtensionIDAliases[id]; alias != "" {
-		id = alias
-	}
+	id = cmp.Or(options.ExtensionIDAliases[id], id)
 	source, err := browser.UBlock.Lite.ProfileStorageSource(options.ProfileDir, id)
 	if err != nil {
 		return nil, err
@@ -111,13 +108,6 @@ func (browser Browser) checkUBlockCapability(ctx context.Context, executable str
 			return browser.manifestV2Error()
 		}
 		return nil
-	}
-	if executable == "" {
-		if runtime.GOOS == "darwin" {
-			executable = filepath.Join(expandPathTemplate(browser.Config.MacOS.AppDir), browser.Config.MacOS.LauncherPath)
-		} else {
-			executable = filepath.Join(browser.linuxAppDir(&InstallOptions{}), browser.Config.Linux.LauncherName)
-		}
 	}
 	identity, err := browser.readIdentity(ctx, executable)
 	if err != nil {

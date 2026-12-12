@@ -8,7 +8,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"time"
 
@@ -16,7 +15,6 @@ import (
 	"github.com/4evy/tweezle/addons/foundation/chrome/storage"
 	"github.com/4evy/tweezle/addons/foundation/sites"
 	"github.com/4evy/tweezle/internal/profilestage"
-	xdgdirs "github.com/4evy/tweezle/internal/xdg"
 )
 
 // These are persistent native storage paths, not profile preferences or session
@@ -107,22 +105,10 @@ func (browser Browser) applySites(ctx context.Context, options ApplyOptions, ent
 			}
 		}
 	}
-	executable := options.BrowserExecutable
-	if executable == "" {
-		if runtime.GOOS == "darwin" {
-			executable = filepath.Join(expandPathTemplate(browser.Config.MacOS.AppDir), browser.Config.MacOS.LauncherPath)
-		} else {
-			extensionRoot := options.ExtensionRoot
-			if extensionRoot == "" {
-				extensionRoot = filepath.Join(xdgdirs.Current().DataHome, "tweezle", browser.Config.ExecutableName)
-			}
-			executable = filepath.Join(browser.linuxAppDir(&InstallOptions{Root: extensionRoot}), browser.Config.Linux.LauncherName)
-		}
-	}
 	// Bound startup and shutdown independently of each site's script deadline
 	operationCtx, cancel := context.WithTimeout(ctx, siteOperationTimeout(entries))
 	defer cancel()
-	command, err := browser.maintenanceCommand(operationCtx, executable, nil, []string{root}, root)
+	command, err := browser.maintenanceCommand(operationCtx, options.BrowserExecutable, nil, []string{root}, root)
 	if err != nil {
 		return err
 	}

@@ -159,16 +159,14 @@ func (browser Browser) ApplyProfileSettings(
 
 func (browser Browser) applyPreparedProfileSettings(ctx context.Context, options ApplyOptions, entries []foundation.PreparedSite) error {
 	browser.addLaunchContributions(browser.Config.Flags)
-	if options.ProfileDir == "" {
-		return errors.New(profileDirectoryRequiredMessage)
-	}
-	if err := browser.ensureProfileNotRunning(options.ProfileDir); err != nil {
+	options, err := browser.prepareApply(options)
+	if err != nil {
 		return err
 	}
 	if err := (profile.CookiePolicy{Allow: options.Input.CookieAllowlist}).Validate(); err != nil {
 		return err
 	}
-	if err := browser.ApplyExtensionSettings(ctx, options); err != nil {
+	if err := browser.applyExtensionSettings(ctx, options); err != nil {
 		return err
 	}
 	if options.Input.CookieAllowlist != nil {
@@ -203,12 +201,14 @@ func (browser Browser) ApplyExtensionSettings(
 	ctx context.Context,
 	options ApplyOptions,
 ) error {
-	if options.ProfileDir == "" {
-		return errors.New(profileDirectoryRequiredMessage)
-	}
-	if err := browser.ensureProfileNotRunning(options.ProfileDir); err != nil {
+	options, err := browser.prepareApply(options)
+	if err != nil {
 		return err
 	}
+	return browser.applyExtensionSettings(ctx, options)
+}
+
+func (browser Browser) applyExtensionSettings(ctx context.Context, options ApplyOptions) error {
 	if err := browser.checkUBlockCapability(ctx, options.BrowserExecutable); err != nil {
 		return err
 	}

@@ -1,6 +1,7 @@
 package chromium
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -107,18 +108,37 @@ func (config ExtensionRuntimeConfig) load() (string, map[string]any, error) {
 	return string(script), files, nil
 }
 
-func (browser Browser) extensionRoot(options ApplyOptions) string {
-	if options.ExtensionRoot != "" {
-		return options.ExtensionRoot
+// Resolve the same installation for site scripts, extension pages and probes
+func (browser Browser) prepareApply(options ApplyOptions) (ApplyOptions, error) {
+	if options.ProfileDir == "" {
+		return ApplyOptions{}, errors.New(profileDirectoryRequiredMessage)
 	}
-	return filepath.Join(xdgdirs.Current().DataHome, "tweezle", browser.Config.ExecutableName)
+	if err := browser.ensureProfileNotRunning(options.ProfileDir); err != nil {
+		return ApplyOptions{}, err
+	}
+	if options.ExtensionRoot == "" {
+		options.ExtensionRoot = filepath.Join(xdgdirs.Current().DataHome, "tweezle", browser.Config.ExecutableName)
+	}
+	if options.BrowserExecutable == "" {
+		if runtime.GOOS == "darwin" {
+			mac := browser.Config.MacOS
+			options.BrowserExecutable = filepath.Join(expandPathTemplate(mac.AppDir), mac.LauncherPath)
+		} else {
+			linux := browser.Config.Linux
+			options.BrowserExecutable = filepath.Join(linux.appDir("", options.ExtensionRoot), linux.LauncherName)
+		}
+	}
+	return options, nil
+}
+
+func (options ApplyOptions) unpackedDir(id string) string {
+	return filepath.Join(options.ExtensionRoot, "extensions", "unpacked", id)
 }
 
 // Profile-only operations have no install result. Resolve the same manifest
 // or path identity used when the launcher was generated
 func (browser Browser) resolveInstalledAliases(ctx context.Context, options ApplyOptions) error {
 	var targets map[string]bool
-	root := browser.extensionRoot(options)
 	for _, id := range browser.Extensions.LoadedIDs(browser.extensionInstallExclusions()) {
 		if options.ExtensionIDAliases[id] != "" {
 			continue
@@ -136,7 +156,7 @@ func (browser Browser) resolveInstalledAliases(ctx context.Context, options Appl
 		if !targets[id] {
 			continue
 		}
-		directory := filepath.Join(root, "extensions", "unpacked", id)
+		directory := options.unpackedDir(id)
 		installed, err := extensions.UnpackedManifestID(directory)
 		if err != nil {
 			return fmt.Errorf("resolve unpacked extension %s for settings: %w", id, err)
@@ -148,26 +168,14 @@ func (browser Browser) resolveInstalledAliases(ctx context.Context, options Appl
 
 func (browser Browser) prepareExtensionRuntime(ctx context.Context, options ApplyOptions) ([]extensionstorage.Runtime, error) {
 	var runtimes []extensionstorage.Runtime
-	root := browser.extensionRoot(options)
-	executable := options.BrowserExecutable
-	if executable == "" {
-		if runtime.GOOS == "darwin" {
-			executable = filepath.Join(expandPathTemplate(browser.Config.MacOS.AppDir), browser.Config.MacOS.LauncherPath)
-		} else {
-			executable = filepath.Join(browser.linuxAppDir(&InstallOptions{Root: root}), browser.Config.Linux.LauncherName)
-		}
-	}
 	for _, config := range browser.ExtensionRuntime {
 		if browser.supportsLoadExtension != nil && !*browser.supportsLoadExtension && !config.builtin {
 			return nil, errors.New(unsupportedExtensionRuntimeMessage)
 		}
-		id := config.ID
-		if alias := options.ExtensionIDAliases[id]; alias != "" {
-			id = alias
-		}
+		id := cmp.Or(options.ExtensionIDAliases[config.ID], config.ID)
 		directory := config.ExtensionDir
 		if directory == "" {
-			directory = filepath.Join(root, "extensions", "unpacked", config.ID)
+			directory = options.unpackedDir(config.ID)
 		}
 		if config.native && !config.builtin {
 			installedID, err := extensions.UnpackedManifestID(directory)
@@ -187,7 +195,7 @@ func (browser Browser) prepareExtensionRuntime(ctx context.Context, options Appl
 			}
 			operationCtx, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
-			if err := browser.runExtensionRuntime(operationCtx, executable, directory, id, profile, config, options.Input); err != nil {
+			if err := browser.runExtensionRuntime(operationCtx, options.BrowserExecutable, directory, id, profile, config, options.Input); err != nil {
 				return fmt.Errorf("configure extension %s with %s: %w", id, config.Script, err)
 			}
 			return nil

@@ -23,17 +23,8 @@ const (
 )
 
 type ConfigureOptions struct {
-	Config             Config
-	Mode               Mode
-	Root               string
-	AppDir             string
-	BinDir             string
-	ProfileDir         string
-	Flags              []string
-	Settings           []string
-	Input              ApplyInput
-	ApplySettings      bool
-	LauncherExecutable string
+	Config Config
+	InstallOptions
 }
 
 type InstallOptions struct {
@@ -57,18 +48,8 @@ type InstallOptions struct {
 }
 
 func Configure(ctx context.Context, options ConfigureOptions) error {
-	return Runtime(options.Config).Run(ctx, InstallOptions{
-		Mode:               options.Mode,
-		Root:               options.Root,
-		AppDir:             options.AppDir,
-		BinDir:             options.BinDir,
-		ProfileDir:         options.ProfileDir,
-		Flags:              slices.Clone(options.Flags),
-		Settings:           options.Settings,
-		Input:              options.Input,
-		ApplySettings:      options.ApplySettings,
-		LauncherExecutable: options.LauncherExecutable,
-	})
+	options.Flags = slices.Clone(options.Flags)
+	return Runtime(options.Config).Run(ctx, options.InstallOptions)
 }
 
 func (browser Browser) Install(
