@@ -10,7 +10,7 @@
 
 buildGo127Module (finalAttrs: {
   pname = "tweezle";
-  version = "0-unstable-2026-08-23";
+  version = "0-unstable-2026-12-12";
 
   src = lib.fileset.toSource {
     root = ./..;
@@ -34,7 +34,7 @@ buildGo127Module (finalAttrs: {
     ];
   };
 
-  vendorHash = "sha256-oZbbmkC0zSI9h6mJpFRDce81ETKrmxcPczRE5Yze1S0=";
+  vendorHash = "sha256-s/tlh9TpjWmp87A+XrH2LLB4dU2ciuzBE2gxZ82FyuM=";
 
   subPackages = [ "cmd/tweezle" ];
 
