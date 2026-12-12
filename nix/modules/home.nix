@@ -13,7 +13,7 @@ in
 
   meta.maintainers = [ lib.maintainers._4evy ];
 
-  imports = [ ./options.nix ] ++ (import ../providers { inherit lib; }).homeManagerModules;
+  imports = [ ./options.nix ];
 
   config = lib.modules.mkIf cfg.enable {
     home.packages = lib.lists.optional (cfg.package != null) cfg.package;

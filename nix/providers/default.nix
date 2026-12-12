@@ -53,6 +53,5 @@ in
     lib.lists.all (provider: (provider.configurationCanBeChecked or (_: true)) settings) providers;
   hasPolicyIntent = settings: lib.lists.any (provider: provider.hasPolicyIntent settings) providers;
   nixosModules = lib.lists.concatLists (lib.attrsets.catAttrs "nixosModules" providers);
-  homeManagerModules = lib.lists.concatLists (lib.attrsets.catAttrs "homeManagerModules" providers);
-  systemModules = lib.lists.concatLists (lib.attrsets.catAttrs "systemModules" providers);
+  fileModules = lib.lists.concatLists (lib.attrsets.catAttrs "fileModules" providers);
 }

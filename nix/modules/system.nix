@@ -8,7 +8,7 @@ let
   cfg = config.programs.tweezle;
 in
 {
-  imports = [ ./options.nix ] ++ (import ../providers { inherit lib; }).systemModules;
+  imports = [ ./options.nix ];
 
   config = lib.modules.mkIf cfg.enable {
     environment.systemPackages = lib.lists.optional (cfg.package != null) cfg.package;

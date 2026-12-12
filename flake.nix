@@ -77,6 +77,10 @@
             tweezle = ./nix/modules/home.nix;
             default = inputs.self.homeModules.tweezle;
           };
+          hjemModules = {
+            tweezle = ./nix/modules/hjem.nix;
+            default = inputs.self.hjemModules.tweezle;
+          };
           nixosModules = {
             tweezle = ./nix/modules/nixos.nix;
             default = inputs.self.nixosModules.tweezle;

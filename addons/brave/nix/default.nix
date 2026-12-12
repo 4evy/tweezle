@@ -9,6 +9,5 @@
       '';
   inherit (import ./policy.nix { inherit lib; }) hasPolicyIntent;
   nixosModules = [ ./nixos.nix ];
-  homeManagerModules = [ ./files.nix ];
-  systemModules = [ ./files.nix ];
+  fileModules = [ ./files.nix ];
 }

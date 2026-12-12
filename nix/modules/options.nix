@@ -82,6 +82,8 @@ let
     name: name != "tweezle" && builtins.match "[A-Za-z0-9][A-Za-z0-9._-]*" name != null;
 in
 {
+  imports = providers.fileModules;
+
   options.programs.tweezle = {
     enable = lib.options.mkEnableOption "Tweezle, the browser configurator";
 
@@ -108,6 +110,8 @@ in
         respects dry runs. NixOS applies them through user activation, on
         switches for running user sessions and when other users next log in.
         nix-darwin applies them as `system.primaryUser` during the switch.
+        Hjem uses a systemd user service where available. Without systemd,
+        activation defaults off and `tweezle-apply` applies all configurations.
 
         Set this to `false` to manage files and apply them manually. A non-null
         {option}`programs.tweezle.package` is required for activation.

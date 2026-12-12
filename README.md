@@ -58,6 +58,7 @@ Import the module for your setup.
 - Home Manager — `inputs.tweezle.homeModules.default`
 - NixOS — `inputs.tweezle.nixosModules.default`
 - nix-darwin — `inputs.tweezle.darwinModules.default`
+- [Hjem](#hjem) — `inputs.tweezle.hjemModules.default`
 
 For the same Firefox setup on Linux, replace the profile path and quit Firefox
 before switching.
@@ -71,3 +72,10 @@ programs.tweezle = {
   };
 };
 ```
+
+### Hjem
+
+Add `inputs.tweezle.hjemModules.default` to `hjem.extraModules`. Put the
+same `programs.tweezle` block inside your `hjem.users.<name>` configuration.
+If Hjem doesn't manage systemd user services, run `tweezle-apply` after
+switching.
