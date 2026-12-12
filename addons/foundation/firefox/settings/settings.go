@@ -2,10 +2,10 @@
 package settings
 
 import (
+	jsonv1 "encoding/json"
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
-	"maps"
 	"math"
 	"strconv"
 
@@ -41,9 +41,8 @@ type CompiledSchema struct {
 // CompiledCatalog holds decoded definitions and reusable validators without
 // exposing its mutable metadata
 type CompiledCatalog struct {
-	catalog Catalog
-	byName  map[string]*CompiledSchema
-	byType  map[string]*CompiledSchema
+	definitions Catalog
+	schemas     map[string]*CompiledSchema
 }
 
 func Load(data []byte) Catalog {
@@ -57,31 +56,30 @@ func Load(data []byte) Catalog {
 // LoadCompiled loads immutable embedded metadata and compiles its schemas once
 // Invalid embedded metadata is a programming error, as with Load
 func LoadCompiled(data []byte) *CompiledCatalog {
-	catalog := &CompiledCatalog{
-		catalog: Load(data),
-		byName:  map[string]*CompiledSchema{},
-		byType:  map[string]*CompiledSchema{},
-	}
-	for name, definition := range catalog.catalog.Preferences {
-		if definition.Schema == nil && catalog.byType[definition.Type] != nil {
+	definitions := Load(data)
+	schemas := make(map[string]*CompiledSchema, len(definitions.Preferences))
+	// Scalar preferences share a validator. Custom schemas belong to one name
+	byType := map[string]*CompiledSchema{}
+	for name, definition := range definitions.Preferences {
+		if cached := byType[definition.Type]; definition.Schema == nil && cached != nil {
+			schemas[name] = cached
 			continue
 		}
 		compiled, err := definition.schema().Compile()
 		if err != nil {
 			panic(fmt.Errorf("compile embedded fork preference %s schema: %w", name, err))
 		}
+		schemas[name] = compiled
 		if definition.Schema == nil {
-			catalog.byType[definition.Type] = compiled
-		} else {
-			catalog.byName[name] = compiled
+			byType[definition.Type] = compiled
 		}
 	}
-	return catalog
+	return &CompiledCatalog{definitions: definitions, schemas: schemas}
 }
 
 // Lookup reports whether the named preference is locked and present
 func (catalog *CompiledCatalog) Lookup(name string) (locked, present bool) {
-	definition, present := catalog.catalog.Preferences[name]
+	definition, present := catalog.definitions.Preferences[name]
 	return definition.Locked, present
 }
 
@@ -91,7 +89,7 @@ func (catalog *CompiledCatalog) Validate(values map[string]any) error {
 }
 
 func (catalog *CompiledCatalog) Values(profile firefox.Profile, values map[string]any) (map[string]any, error) {
-	return catalog.catalog.values(profile, values, catalog)
+	return catalog.definitions.values(profile, values, catalog.schemas)
 }
 
 func (definition Definition) schema() Schema {
@@ -121,8 +119,8 @@ func (catalog Catalog) Values(profile firefox.Profile, values map[string]any) (m
 	return catalog.values(profile, values, nil)
 }
 
-func (catalog Catalog) values(profile firefox.Profile, values map[string]any, cache *CompiledCatalog) (map[string]any, error) {
-	result := map[string]any{}
+func (catalog Catalog) values(profile firefox.Profile, values map[string]any, schemas map[string]*CompiledSchema) (map[string]any, error) {
+	result := make(map[string]any, len(values))
 	var errs []error
 	for name, value := range values {
 		definition, ok := catalog.Preferences[name]
@@ -130,14 +128,8 @@ func (catalog Catalog) values(profile firefox.Profile, values map[string]any, ca
 			errs = append(errs, fmt.Errorf("unknown fork preference %q; use firefox.preferences for uncatalogued preferences", name))
 			continue
 		}
-		var schema *CompiledSchema
-		if cache != nil {
-			if definition.Schema == nil {
-				schema = cache.byType[definition.Type]
-			} else {
-				schema = cache.byName[name]
-			}
-		} else {
+		schema := schemas[name]
+		if schema == nil {
 			var err error
 			schema, err = definition.schema().Compile()
 			if err != nil {
@@ -145,48 +137,45 @@ func (catalog Catalog) values(profile firefox.Profile, values map[string]any, ca
 				continue
 			}
 		}
-		normalized, err := schema.validatedValue(value, name)
+		stored, err := definition.storedValue(profile, name, value, schema)
 		if err != nil {
 			errs = append(errs, err)
 			continue
 		}
-		if definition.Type == "json" {
-			input := profile
-			if _, present := profile.Preferences[name]; !present && definition.Default != nil {
-				input.Preferences = maps.Clone(profile.Preferences)
-				if input.Preferences == nil {
-					input.Preferences = map[string]any{}
-				}
-				encoded, err := json.Marshal(definition.Default)
-				if err != nil {
-					errs = append(errs, err)
-					continue
-				}
-				input.Preferences[name] = string(encoded)
-			}
-			text, err := firefox.MergeJSONPreference(input, name, normalized)
-			if err != nil {
-				errs = append(errs, err)
-				continue
-			}
-			result[name] = text
-		} else if definition.Type == "decimal" {
-			encoded, err := json.Marshal(value)
-			if err != nil {
-				errs = append(errs, err)
-				continue
-			}
-			number, err := strconv.ParseFloat(string(encoded), 64)
-			if err != nil {
-				errs = append(errs, err)
-				continue
-			}
-			result[name] = strconv.FormatFloat(number, 'f', -1, 64)
-		} else {
-			result[name] = value
-		}
+		result[name] = stored
 	}
 	return result, errors.Join(errs...)
+}
+
+func (definition Definition) storedValue(profile firefox.Profile, name string, value any, schema *CompiledSchema) (any, error) {
+	normalized, err := schema.validatedValue(value, name)
+	if err != nil {
+		return nil, err
+	}
+	switch definition.Type {
+	case "json":
+		if _, present := profile.Preferences[name]; !present && definition.Default != nil {
+			encoded, err := json.Marshal(definition.Default)
+			if err != nil {
+				return nil, err
+			}
+			// Only this preference is read when merging the patch
+			profile.Preferences = map[string]any{name: string(encoded)}
+		}
+		return firefox.MergeJSONPreference(profile, name, normalized)
+	case "decimal":
+		number, ok := normalized.(jsonv1.Number)
+		if !ok {
+			return nil, fmt.Errorf("%s: expected a decimal number", name)
+		}
+		decimal, err := number.Float64()
+		if err != nil {
+			return nil, err
+		}
+		return strconv.FormatFloat(decimal, 'f', -1, 64), nil
+	default:
+		return value, nil
+	}
 }
 
 // Compile prepares a schema for repeated validation
