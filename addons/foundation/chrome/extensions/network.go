@@ -13,7 +13,7 @@ import (
 	"time"
 
 	fileutil "github.com/4evy/tweezle/internal/file"
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/gophertools/requests/v2"
 	"github.com/hashicorp/go-retryablehttp"
 )
