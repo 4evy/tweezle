@@ -12,7 +12,7 @@ require (
 	github.com/chromedp/chromedp v0.24.8
 	github.com/daku10/go-lz-string v0.0.7
 	github.com/google/go-cmp v0.7.0
-	github.com/google/go-github/v93 v93.0.0
+	github.com/google/go-github/v94 v94.0.0
 	github.com/google/renameio/v2 v2.0.2
 	github.com/gophertools/requests/v2 v2.26.0
 	github.com/hashicorp/go-retryablehttp v0.7.8
@@ -45,4 +45,5 @@ require (
 	github.com/onsi/gomega v1.45.0 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect
+	golang.org/x/oauth2 v0.38.0 // indirect
 )
