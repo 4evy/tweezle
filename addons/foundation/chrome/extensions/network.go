@@ -13,7 +13,7 @@ import (
 	"time"
 
 	fileutil "github.com/4evy/tweezle/internal/file"
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/gophertools/requests/v2"
 	"github.com/hashicorp/go-retryablehttp"
 )
@@ -123,7 +123,7 @@ func (client HTTPClient) ResolveLatestGitHubRelease(
 	}
 	owner, name, _ := strings.Cut(repository, "/")
 	options := []github.ClientOptionsFunc{
-		github.WithHTTPClient(client.httpClient(githubAPIURL, maxReleaseMetadataBytes)),
+		github.WithTransport(client.httpClient(githubAPIURL, maxReleaseMetadataBytes).Transport),
 		github.WithUserAgent(client.userAgent()),
 	}
 	if client.GitHubToken != "" {

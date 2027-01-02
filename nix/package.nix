@@ -34,7 +34,7 @@ buildGo127Module (finalAttrs: {
     ];
   };
 
-  vendorHash = "sha256-IhAZPyNF9JAMdjq2f2hT4Q9AHwPS4LUcl4aju/AP1to=";
+  vendorHash = "sha256-XQDM2i9BAnWEJNqY+DexLjNN9V2LySzT2G63sn7vbOU=";
 
   subPackages = [ "cmd/tweezle" ];
 
